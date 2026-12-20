@@ -1,0 +1,19 @@
+{
+  "name": "account-manager",
+  "version": "1.0.0",
+  "private": true,
+  "description": "密匣 · 个人账号与自部署项目管理",
+  "scripts": {
+    "install:all": "npm ci --include=dev && npm --prefix server ci --include=dev && npm --prefix web ci --include=dev",
+    "dev": "concurrently -n server,web -c blue,green \"npm:dev:server\" \"npm:dev:web\"",
+    "dev:server": "npm --prefix server run dev",
+    "dev:web": "npm --prefix web run dev",
+    "build": "npm --prefix server run build && npm --prefix web run build",
+    "start": "node server/dist/index.js",
+    "launch": "node scripts/launch.cjs",
+    "test": "node --test server/tests/*.cjs"
+  },
+  "devDependencies": {
+    "concurrently": "^9.1.0"
+  }
+}

@@ -1,0 +1,1499 @@
+.vault .app {
+  --surface: color-mix(in srgb, var(--bg) 12%, white);
+  --sidebg: color-mix(in srgb, var(--bg) 96%, var(--ink));
+  --muted: color-mix(in srgb, var(--ink) 66%, var(--surface));
+  --stroke: color-mix(in srgb, var(--ink) 12%, var(--surface));
+  --faint: color-mix(in srgb, var(--ink) 5%, var(--surface));
+  --tint: color-mix(in srgb, var(--primary) 12%, var(--surface));
+  --link: color-mix(in srgb, var(--primary) 84%, #112341);
+  --warm: color-mix(in srgb, var(--accent) 68%, #472000);
+  --pos: #15845d;
+  --neg: #c53840;
+  --panelshadow:
+    0 2px 5px rgb(26 35 58 / calc(var(--shadow) * 0.28)),
+    0 9px 30px rgb(30 43 66 / calc(var(--shadow) * 0.25));
+  --hair: var(--line) solid var(--stroke);
+  --rad: calc(var(--r) * 0.67);
+  --u: calc(1px * var(--space));
+  --v: calc(1px * var(--density));
+  --btn: calc(24px + 9 * var(--v));
+  --trans: var(--ms) cubic-bezier(0.22, 0.76, 0.25, 1);
+  width: 100%;
+  height: 100%;
+  position: relative;
+  isolation: isolate;
+  background: var(--bg);
+  color: var(--ink);
+  font: var(--weight) var(--size) / 1.48 var(--font);
+  font-variant-numeric: tabular-nums;
+  -webkit-font-smoothing: antialiased;
+  accent-color: var(--primary);
+  color-scheme: light;
+}
+.vault .dark {
+  color-scheme: dark;
+  --surface: color-mix(in srgb, var(--bg) 95%, white);
+  --sidebg: color-mix(in srgb, var(--bg) 90%, black);
+  --link: color-mix(in srgb, var(--primary) 58%, white);
+  --warm: color-mix(in srgb, var(--accent) 78%, #ffe1af);
+  --pos: #60d6ac;
+  --neg: #ff8b8f;
+  --panelshadow: 0 5px 24px rgb(0 0 0 / var(--shadow));
+}
+.vault input,
+.vault button,
+.vault select,
+.vault textarea {
+  font: inherit;
+  color: inherit;
+  min-width: 0;
+}
+.vault button {
+  padding: 0;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  border: 0;
+  border-radius: var(--rad);
+  background: none;
+  transition:
+    background-color var(--trans),
+    color var(--trans),
+    box-shadow var(--trans),
+    transform var(--trans);
+  touch-action: manipulation;
+}
+.vault button:not(:disabled):active {
+  transform: scale(0.975);
+}
+.vault button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+.vault button:focus-visible,
+.vault summary:focus-visible,
+.vault input[type='checkbox']:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: -2px;
+}
+.vault button svg,
+.vault svg {
+  flex: none;
+}
+.vault input,
+.vault textarea,
+.vault select {
+  border: var(--hair);
+  background: var(--surface);
+  border-radius: var(--rad);
+  outline: none;
+  padding: 8px 10px;
+  width: 100%;
+  transition: box-shadow var(--trans);
+}
+.vault input:focus,
+.vault textarea:focus,
+.vault select:focus,
+.vault .searchbox:focus-within {
+  box-shadow: 0 0 0 2px var(--primary);
+}
+.vault input:is([type='checkbox'], [type='radio'], [type='color']) {
+  cursor: pointer;
+  width: 16px;
+  height: 16px;
+  flex: none;
+  margin: 0;
+  padding: 0;
+  box-shadow: none;
+}
+.vault input[type='color'] {
+  width: 28px;
+  height: 30px;
+  border: 0;
+  background: transparent;
+}
+.vault textarea {
+  resize: vertical;
+}
+.vault b,
+.vault strong,
+.vault h1,
+.vault h2,
+.vault h3,
+.vault h4,
+.vault h5,
+.vault p {
+  margin: 0;
+}
+.vault b,
+.vault strong,
+.vault h1,
+.vault h2,
+.vault h3,
+.vault h4,
+.vault h5 {
+  font-weight: min(calc(var(--weight) + 180), 780);
+}
+.vault h1,
+.vault h2,
+.vault h3 {
+  letter-spacing: -0.025em;
+  line-height: 1.32;
+}
+.vault h1 {
+  font-size: 1.86em;
+}
+.vault h2 {
+  font-size: 1.39em;
+}
+.vault h3 {
+  font-size: 1.16em;
+}
+.vault small {
+  font-size: 0.86em;
+  color: var(--muted);
+}
+.vault .muted,
+.vault .btn {
+  color: var(--muted);
+}
+.vault .between,
+.vault .inline,
+.vault .toolset,
+.vault .heading,
+.vault .btn,
+.vault .batch,
+.vault .navitem,
+.vault .groupHead,
+.vault .searchbox,
+.vault .rowmeta,
+.vault .status,
+.vault .fields,
+.vault .credential,
+.vault .code,
+.vault .identity,
+.vault .meta > div,
+.vault .readerTop,
+.vault .glassbar,
+.vault .glassbody,
+.vault .journalbar,
+.vault .locked,
+.vault .modalActions {
+  display: flex;
+  align-items: center;
+  gap: calc(8 * var(--u));
+  min-width: 0;
+}
+.vault .between,
+.vault .meta > div,
+.vault .journalbar {
+  justify-content: space-between;
+}
+.vault .spacer {
+  flex: 1;
+}
+.vault .inline,
+.vault .toolset {
+  gap: calc(6 * var(--u));
+}
+.vault .text,
+.vault .truncate,
+.vault .text > *,
+.vault .navitem > span:nth-child(2),
+.vault .sectionTop h2,
+.vault .glassmain h1 {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.vault .text {
+  flex: 1;
+  text-align: left;
+}
+.vault .text > * {
+  display: block;
+}
+.vault .text > span,
+.vault .text > small {
+  font-size: 0.9em;
+  color: var(--muted);
+  margin-top: 2px;
+}
+.vault .scroll,
+.vault .sideScroll {
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  flex: 1;
+}
+.vault .horizontal {
+  overflow-y: hidden;
+  scrollbar-width: none;
+  flex: none;
+  max-width: 100%;
+}
+.vault .horizontal > * {
+  flex: none;
+}
+.vault .btn {
+  min-height: var(--btn);
+  padding: 0 calc(11 * var(--u));
+  white-space: nowrap;
+  flex: none;
+  font-size: 0.94em;
+  line-height: 1.25;
+  font-weight: min(650, calc(var(--weight) + 50));
+}
+.vault .btn.icon {
+  width: var(--btn);
+  padding: 0;
+}
+.vault .btn:hover:not(:disabled),
+.vault .navitem:hover,
+.vault .menu button:hover,
+.vault .expandRow:hover {
+  background: color-mix(in srgb, var(--ink) 7%, transparent);
+  color: var(--ink);
+}
+.vault .btn.active,
+.vault .hint,
+.vault .side .navitem.selected,
+.vault .navitem.selected,
+.vault .btn.active:hover {
+  color: var(--link);
+  background: var(--tint);
+}
+.vault .btn.primary,
+.vault .btn.primary:hover:not(:disabled) {
+  color: var(--on);
+  background: var(--primary);
+  box-shadow:
+    inset 0 1px 0 #ffffff30,
+    0 2px 3px #0001;
+}
+.vault .primary:hover:not(:disabled),
+.vault .destructive:hover:not(:disabled) {
+  filter: brightness(1.1);
+}
+.vault .outline {
+  border: var(--hair);
+  color: var(--ink);
+  background: var(--surface);
+}
+.vault .bad,
+.vault .danger {
+  color: var(--neg);
+}
+.vault .destructive,
+.vault .destructive:hover:not(:disabled) {
+  background: #cb343e;
+  color: #fff;
+}
+.vault .btn.copied,
+.vault .good {
+  color: var(--pos);
+}
+.vault .wait {
+  color: var(--warm);
+}
+.vault .starred {
+  color: var(--accent);
+}
+.vault svg.starred,
+.vault .starred svg {
+  fill: currentColor;
+}
+.vault .btn.starred:hover {
+  color: var(--accent);
+}
+.vault .brand {
+  font-size: var(--scale);
+  width: 1em;
+  height: 1em;
+  flex: none;
+  background: #fff;
+  color: var(--color);
+  border-radius: min(0.28em, var(--r));
+  display: inline-grid;
+  place-items: center;
+  box-shadow:
+    inset 0 0 0 var(--line) #00000012,
+    0 0.04em 0.09em rgb(19 30 56 / var(--shadow));
+}
+.vault .brand svg {
+  width: 65%;
+  height: 65%;
+}
+.vault .brand b {
+  font-size: 0.54em;
+}
+.vault .brand.bare {
+  background: transparent;
+  box-shadow: none;
+}
+.vault .bare svg {
+  width: 96%;
+  height: 96%;
+}
+.vault .dark .bare {
+  color: color-mix(in srgb, var(--color) 45%, white);
+}
+.vault .heading {
+  gap: 10px;
+  font-size: 1.2em;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+}
+.vault .heading img {
+  flex: none;
+  object-fit: contain;
+}
+.vault .searchbox {
+  flex: 1;
+  background: var(--faint);
+  color: var(--muted);
+  padding: 0 10px;
+  min-height: calc(24px + 12 * var(--v));
+  border-radius: var(--rad);
+  border: var(--line) solid color-mix(in srgb, var(--ink) 4%, transparent);
+  transition: box-shadow var(--trans);
+}
+.vault .searchbox input {
+  min-width: 30px;
+  padding: 0;
+  color: var(--ink);
+  border: 0;
+  box-shadow: none;
+  flex: 1;
+  background: none;
+  font-size: 0.95em;
+}
+.vault .searchbox input::placeholder {
+  color: var(--muted);
+}
+.vault .searchbox input::-webkit-search-cancel-button {
+  display: none;
+}
+.vault .searchbox .btn.icon {
+  height: 23px;
+  width: 23px;
+  min-height: 0;
+}
+.vault kbd {
+  display: inline-block;
+  border: 1px solid color-mix(in srgb, currentColor 20%, transparent);
+  padding: 1px 5px;
+  border-radius: 4px;
+  white-space: nowrap;
+  line-height: 1.45;
+  font:
+    500 11px 'Segoe UI',
+    sans-serif;
+}
+.vault .count {
+  font-size: 0.9em;
+  color: var(--muted);
+  background: var(--faint);
+  border-radius: 30px;
+  padding: 1px 7px;
+  font-weight: 550;
+}
+.vault .batch,
+.vault .hint {
+  font-size: 0.9em;
+  background: var(--tint);
+  color: var(--link);
+  border-radius: var(--rad);
+  padding: 4px 7px;
+  margin-top: 10px;
+  gap: 2px;
+  flex-wrap: wrap;
+}
+.vault .batch .btn {
+  padding: 0 6px;
+}
+.vault .hint {
+  display: inline-flex;
+  padding: 6px 10px;
+  gap: 6px;
+}
+.vault .empty {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-direction: column;
+  gap: 15px;
+  color: var(--muted);
+  min-height: 220px;
+}
+.vault .empty h3 {
+  font-weight: 550;
+}
+.vault .status,
+.vault .due {
+  font-size: 0.86em;
+  white-space: nowrap;
+  width: max-content;
+}
+.vault .status {
+  gap: 6px;
+}
+.vault .status:before {
+  content: '';
+  width: 6px;
+  height: 6px;
+  border-radius: 9px;
+  background: currentColor;
+}
+.vault .status.wait,
+.vault .status.bad,
+.vault .status.good {
+  font-weight: 500;
+}
+.vault .native,
+.vault .journal,
+.vault .liquid,
+.vault .pro {
+  height: 100%;
+  display: flex;
+  min-height: 0;
+}
+.vault .side,
+.vault .reader,
+.vault .middle,
+.vault .proMain,
+.vault .glassmain,
+.vault .journalmain {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+.vault .side {
+  width: var(--side);
+  flex: none;
+  background: var(--sidebg);
+  border-right: var(--hair);
+  padding: 0 calc(10 * var(--u));
+}
+.vault .sideTop {
+  padding: calc(19 * var(--v)) 6px calc(21 * var(--v)) calc(10 * var(--u));
+}
+.vault .sideScroll {
+  padding: 0 2px;
+  scrollbar-width: none;
+}
+.vault .navitem {
+  width: 100%;
+  padding: 0 calc(11 * var(--u));
+  height: calc(18px + 20 * var(--v));
+  justify-content: flex-start;
+  gap: 11px;
+  margin: 2px 0;
+  font-size: 0.98em;
+}
+.vault .navitem > span:nth-child(2) {
+  text-align: left;
+  flex: 1;
+}
+.vault .navitem small {
+  margin-left: auto;
+}
+.vault .navitem.selected {
+  font-weight: 600;
+}
+.vault .navitem.selected small {
+  color: inherit;
+}
+.vault .groupHead {
+  margin: calc(15 * var(--v)) 2px calc(3 * var(--v)) 10px;
+  border-top: var(--hair);
+  padding-top: calc(10 * var(--v));
+}
+.vault h5 {
+  font-size: 0.85em;
+  color: var(--muted);
+}
+.vault .sideFoot {
+  border-top: var(--hair);
+  display: flex;
+  justify-content: space-between;
+  padding: 10px 0;
+}
+.vault .sideFoot > .btn:first-child {
+  padding: 0 8px;
+}
+.vault .mini .side {
+  width: 72px;
+  padding-inline: 8px;
+}
+.vault
+  .mini
+  .side
+  :is(
+    .navitem small,
+    .navitem > span:nth-child(2),
+    .groupHead h5,
+    .sideFoot,
+    .sideTop > .btn,
+    .heading strong,
+    .heading > span,
+    .sideScroll > h5
+  ) {
+  display: none;
+}
+.vault .mini .side :is(.sideTop, .groupHead, .navitem) {
+  justify-content: center;
+  margin-inline: 0;
+  padding-inline: 0;
+}
+.vault .mini .sideScroll {
+  scrollbar-width: none;
+}
+.vault .noSide .side {
+  display: none;
+}
+.vault .surface {
+  border-radius: var(--r);
+  border: var(--hair);
+  background: var(--surface);
+  box-shadow: var(--panelshadow);
+}
+.vault .fields {
+  flex-direction: column;
+  gap: 0;
+  align-items: stretch;
+}
+.vault .credential {
+  gap: calc(13 * var(--u));
+  margin: 0 calc(16 * var(--u));
+  padding: calc(12 * var(--v)) 0;
+}
+.vault .credential + .credential,
+.vault .recovery .credential {
+  border-top: var(--hair);
+}
+.vault .credential > svg {
+  color: var(--muted);
+}
+.vault .credential > div {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.vault .credential small {
+  display: block;
+  font-size: 0.835em;
+  margin-bottom: 3px;
+}
+.vault .credential > div > span {
+  font-weight: calc(var(--weight) + 55);
+}
+.vault .mono,
+.vault .code {
+  font-family: Consolas, monospace;
+  font-size: 1.07em;
+  letter-spacing: 0.04em;
+}
+.vault .code {
+  color: var(--link);
+  gap: 12px;
+  font-size: 1.28em;
+}
+.vault .code.bad {
+  color: var(--neg);
+}
+.vault .code i {
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  background:
+    radial-gradient(closest-side, var(--surface) 79%, transparent 83%),
+    conic-gradient(currentColor var(--remain), var(--stroke) 0);
+  font: 600 11px 'Segoe UI';
+}
+.vault .subheading {
+  margin: calc(20 * var(--v)) 3px calc(9 * var(--v));
+  font-size: 0.94em;
+}
+.vault .subheading .status {
+  display: none;
+}
+.vault .meta {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  padding: calc(5 * var(--v)) calc(17 * var(--u));
+  column-gap: calc(24 * var(--u));
+}
+.vault .meta > div {
+  gap: 8px;
+  min-width: 0;
+  padding: calc(10 * var(--v)) 0;
+  font-size: 0.95em;
+  flex-wrap: wrap;
+}
+.vault .meta > div:nth-child(n + 3) {
+  border-top: var(--hair);
+}
+.vault .meta > div > span:first-child {
+  color: var(--muted);
+}
+.vault .meta b,
+.vault .meta .due {
+  font-size: 1em;
+  overflow-wrap: anywhere;
+  font-weight: calc(var(--weight) + 40);
+}
+.vault .recovery {
+  margin-top: calc(15 * var(--v));
+}
+.vault .expandRow {
+  width: 100%;
+  justify-content: flex-start;
+  padding: calc(14 * var(--v)) calc(17 * var(--u));
+  gap: 10px;
+  border-radius: var(--r);
+}
+.vault .note {
+  padding: calc(15 * var(--v)) calc(18 * var(--u));
+  line-height: 1.7;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.vault .detailActions {
+  margin: 20px 0 4px;
+}
+.vault .identity {
+  margin-bottom: 20px;
+  gap: 14px;
+}
+.vault .identity > div {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.vault .identity > div > span {
+  font-size: 0.94em;
+  color: var(--muted);
+}
+
+.vault .paper {
+  padding: calc(28 * var(--v)) 0 56px;
+  width: min(90%, 1040px);
+  margin: auto;
+  container-type: inline-size;
+}
+.vault .scene {
+  border-radius: var(--r);
+  position: relative;
+  background: color-mix(in srgb, var(--primary) 11%, var(--bg));
+  overflow: hidden;
+  isolation: isolate;
+  box-shadow: var(--panelshadow);
+  border: var(--hair);
+}
+.vault .scene > div {
+  padding: calc(28 * var(--v)) calc(32 * var(--u));
+  width: 55%;
+  overflow-wrap: anywhere;
+}
+.vault .scene h1 {
+  font:
+    700 2.24em/1.35 'Songti SC',
+    'SimSun',
+    serif;
+  letter-spacing: 0.085em;
+  margin: 8px 0;
+  color: var(--ink);
+}
+.vault .scene p {
+  color: var(--muted);
+  font-size: 0.91em;
+}
+.vault .scene small {
+  color: var(--link);
+  letter-spacing: 0.1em;
+}
+.vault .landscape {
+  position: absolute;
+  right: -1px;
+  bottom: -2px;
+  width: 84%;
+  height: 103%;
+  z-index: -1;
+  color: var(--primary);
+}
+.vault .paper h3 {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: calc(30 * var(--v)) 0 calc(13 * var(--v));
+  font-size: 1.08em;
+}
+.vault .paper h3 small {
+  font-weight: 400;
+}
+.vault .paper h3 svg {
+  color: var(--link);
+}
+.vault .paper section {
+  position: relative;
+}
+/* Overlay system */
+.vault dialog {
+  margin: auto;
+  padding: 0;
+  color: var(--ink);
+  border: var(--hair);
+  border-radius: calc(var(--r) * 1.26);
+  width: min(530px, 95vw);
+  max-width: 100vw;
+  max-height: 92dvh;
+  background: var(--surface);
+  box-shadow: 0 24px 90px rgb(7 18 42 / calc(0.17 + var(--shadow)));
+  overflow: hidden;
+  outline: none;
+}
+.vault dialog[open] {
+  display: flex;
+  flex-direction: column;
+  animation: appear var(--trans);
+}
+.vault dialog::backdrop {
+  background: rgba(10, 15, 30, 0.33);
+  backdrop-filter: blur(3px);
+}
+.vault dialog.drawer {
+  margin: 0 0 0 auto;
+  height: 100dvh;
+  max-height: none;
+  border-radius: 0;
+  animation: slide var(--trans);
+}
+.vault dialog.wide {
+  width: min(94vw, 980px);
+}
+.vault dialog.small {
+  width: min(94vw, 388px);
+}
+.vault .modalTop,
+.vault .modalActions {
+  padding: calc(14 * var(--v)) calc(21 * var(--u));
+  flex: none;
+}
+.vault .modalTop {
+  border-bottom: var(--hair);
+}
+.vault .modalContent {
+  padding: calc(19 * var(--v)) calc(23 * var(--u));
+}
+.vault .modalActions {
+  border-top: var(--hair);
+  justify-content: flex-end;
+}
+.vault .modalContent > p {
+  margin: 12px 0;
+}
+.vault .modalContent h4 {
+  margin-bottom: 10px;
+}
+.vault .modalContent .subheading {
+  margin-top: 16px;
+}
+.vault .detailContent:not(.embed) .subheading .status {
+  display: flex;
+}
+.vault .menu button {
+  width: 100%;
+  justify-content: flex-start;
+  gap: 12px;
+  min-height: calc(25px + 21 * var(--v));
+  padding: 0 10px;
+}
+.vault .formgrid,
+.vault .scopes {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: calc(15 * var(--u));
+  align-items: end;
+}
+.vault .formgrid.one {
+  grid-template-columns: 1fr;
+}
+.vault .formgrid label,
+.vault .single {
+  display: grid;
+  gap: 6px;
+  font-size: 0.93em;
+  min-width: 0;
+}
+.vault .formgrid .full {
+  grid-column: 1/-1;
+}
+.vault .formgrid details {
+  border-block: var(--hair);
+  padding: 12px 0;
+}
+.vault .formgrid details[open] summary {
+  margin-bottom: 12px;
+}
+.vault summary {
+  cursor: pointer;
+  color: var(--link);
+  font-size: 0.95em;
+}
+.vault .tip {
+  font-size: 0.9em;
+  padding: 10px 12px;
+  background: var(--tint);
+  color: var(--link);
+  border-radius: var(--rad);
+}
+.vault .fieldInput {
+  position: relative;
+  min-width: 0;
+}
+.vault .fieldInput:has(.btn) input {
+  padding-right: 42px;
+}
+.vault .fieldInput .btn {
+  position: absolute;
+  right: 4px;
+  top: 50%;
+  transform: translateY(-50%) !important;
+}
+.vault .scopes {
+  margin-bottom: 20px;
+  gap: 9px;
+}
+.vault .scopes label {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  cursor: pointer;
+  border: var(--hair);
+  border-radius: var(--rad);
+  padding: 12px;
+  font-size: 0.94em;
+}
+.vault .scopes label.chosen {
+  background: var(--tint);
+  border-color: var(--primary);
+}
+.vault .scopes small {
+  margin-left: auto;
+}
+.vault .confirmItem {
+  padding: 10px 0;
+  border-top: var(--hair);
+  overflow-wrap: anywhere;
+}
+.vault .confirmItem small {
+  display: block;
+}
+@keyframes appear {
+  from {
+    opacity: 0.4;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes slide {
+  from {
+    transform: translateX(80px);
+    opacity: 0.3;
+  }
+  to {
+    transform: none;
+    opacity: 1;
+  }
+}
+.vault .fusion .side {
+  background: color-mix(in srgb, var(--bg) 97%, var(--ink));
+}
+.vault .E .sideTop {
+  padding-bottom: 16px;
+}
+.vault .E .groupHead {
+  margin-top: 12px;
+  padding-top: 8px;
+}
+.vault .E .groupHead button:first-child {
+  color: var(--muted);
+  padding: 6px 3px;
+  gap: 4px;
+}
+.vault .E .navitem {
+  height: calc(18px + 18 * var(--v));
+}
+.vault .E .navitem:not(.selected) > svg {
+  color: var(--link);
+}
+.vault .E.mini .side .groupHead button:first-child {
+  display: none;
+}
+.vault .folio {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+.vault .folioTop {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  background: color-mix(in srgb, var(--surface) 72%, transparent);
+  border-bottom: var(--hair);
+  padding: calc(15 * var(--v)) max(4.5%, (100% - 1080px)/2);
+}
+.vault .folioTop .searchbox {
+  max-width: 400px;
+  min-width: 0;
+}
+.vault .folioTop .toolset {
+  margin-left: auto;
+}
+.vault .folioTop .btn.primary {
+  padding-inline: 15px;
+}
+.vault .folio > .batch {
+  margin: 8px 5%;
+}
+.vault .folio .paper {
+  width: min(91%, 1080px);
+  padding-top: calc(24 * var(--v));
+}
+.vault .E .folioHero {
+  --sky: color-mix(in srgb, var(--primary) 13%, var(--surface));
+  background: linear-gradient(
+    130deg,
+    color-mix(in srgb, var(--primary) 7%, var(--surface)),
+    var(--sky) 60%,
+    color-mix(in srgb, var(--primary) 22%, var(--surface))
+  );
+  border: var(--hair);
+  border-radius: calc(var(--r) * 1.21);
+  box-shadow: none;
+}
+.vault .E .folioHero .landscape {
+  color: color-mix(in srgb, var(--primary) 62%, #184269);
+  height: 107%;
+  width: min(83%, calc(410px + 235 * var(--v)));
+}
+.vault .E.dark .folioHero .landscape {
+  color: color-mix(in srgb, var(--primary) 70%, #74bbff);
+}
+.vault .E .heroText {
+  width: 62%;
+  padding: calc(23 * var(--v)) calc(30 * var(--u));
+}
+.vault .E .heroText small {
+  display: block;
+  font-weight: 550;
+  letter-spacing: 0.04em;
+  color: var(--link);
+}
+.vault .E .heroText h1 {
+  font: 650 2em/1.28 var(--font);
+  letter-spacing: -0.015em;
+  margin: 6px 0 7px;
+}
+.vault .E .heroText p {
+  font-size: 0.94em;
+  color: var(--muted);
+}
+.vault .E .coverButton {
+  position: absolute;
+  right: 14px;
+  top: 14px;
+  color: var(--ink);
+  font-size: 0.85em;
+  min-height: 30px;
+  background: color-mix(in srgb, var(--surface) 76%, transparent);
+  backdrop-filter: blur(14px);
+  box-shadow: 0 1px 5px #121c3415;
+}
+.vault .E .coverButton:hover {
+  background: var(--surface);
+  color: var(--link);
+}
+.vault .coverArt {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  z-index: -1;
+  mask-image: linear-gradient(90deg, transparent, #0001 21%, #000 63%);
+}
+.vault .E .artPreview .heroText {
+  padding: 24px;
+}
+.vault .E .artPreview .heroText h1 {
+  font-size: 1.5em;
+}
+.vault .E .artButtons,
+.vault .E .crop {
+  margin: 13px 0;
+}
+.vault .E .crop input {
+  width: 100%;
+  padding: 0;
+}
+.vault .E .paper h3 {
+  padding: calc(24 * var(--v)) 2px calc(11 * var(--v));
+  font-size: 1.04em;
+}
+.vault .E .paper h3 small {
+  font-size: 0.88em;
+  color: var(--muted);
+}
+.vault .folioGroup {
+  background: var(--surface);
+  box-shadow: var(--panelshadow);
+  border: var(--hair);
+  border-radius: var(--r);
+  overflow: hidden;
+}
+.vault .folioRow {
+  display: flex;
+  align-items: center;
+  padding: 0 calc(16 * var(--u));
+  gap: calc(5 * var(--u));
+  position: relative;
+  transition: background var(--trans);
+}
+.vault .folioRow + .folioRow:before {
+  content: '';
+  position: absolute;
+  left: calc(68 * var(--u));
+  right: 0;
+  top: 0;
+  border-top: var(--hair);
+}
+.vault .folioRow:hover {
+  background: var(--faint);
+}
+.vault .folioRow.current,
+.vault .folioRow:has(.folioOpen:focus-visible) {
+  background: var(--tint);
+}
+.vault .folioOpen {
+  flex: 1;
+  justify-content: flex-start;
+  gap: calc(14 * var(--u));
+  min-height: calc(28px + 43 * var(--v));
+  text-align: left;
+  align-self: stretch;
+}
+.vault .folioOpen:focus-visible {
+  outline-offset: -3px;
+}
+.vault .folioOpen:not(:disabled):active {
+  transform: none;
+  color: var(--link);
+}
+.vault .folioOpen .brand,
+.vault .folderIcon {
+  border-radius: calc(0.74 * var(--r));
+  box-shadow: 0 1px 5px #12224c13;
+  border: var(--line) solid #18253410;
+}
+.vault .folderIcon {
+  display: grid;
+  place-items: center;
+  color: var(--link);
+  background: var(--tint);
+  width: 39px;
+  height: 39px;
+  flex: none;
+}
+.vault .purpose {
+  font-weight: var(--weight);
+  font-size: 0.91em;
+  color: var(--muted);
+  margin: 0 4px;
+}
+.vault .accountSummary {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+.vault .rowContext {
+  width: 48%;
+  min-width: 0;
+  display: grid;
+  gap: 3px;
+  font-size: 0.916em;
+  color: var(--muted);
+}
+.vault .rowProject,
+.vault .rowNote {
+  min-width: 0;
+  display: flex;
+  align-items: flex-start;
+  gap: 7px;
+}
+.vault .rowContext svg {
+  margin-top: 0.2em;
+  opacity: 0.8;
+}
+.vault .rowNote > span {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+.vault .rowProject + .rowNote > span {
+  -webkit-line-clamp: 1;
+}
+.vault .folioOpen .status {
+  flex: 0 0 7.25em;
+  margin-inline-start: clamp(10px, 15cqi - 110px, 52px);
+}
+.vault .folioOpen .due {
+  flex: 0 0 7.5em;
+  text-align: right;
+}
+.vault .folioRow .btn.icon {
+  width: 32px;
+}
+.vault .visit {
+  color: var(--link);
+  text-decoration: none;
+  border-radius: var(--rad);
+  display: inline-flex;
+  gap: 5px;
+  align-items: center;
+  padding: 6px 9px;
+  font-size: 0.92em;
+  max-width: 100%;
+  min-width: 0;
+  transition:
+    color var(--trans),
+    background-color var(--trans);
+}
+.vault .visit svg {
+  flex: none;
+}
+.vault .visit:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 1px;
+}
+.vault .visit.justIcon {
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  justify-content: center;
+  color: var(--muted);
+  flex: none;
+}
+.vault .visit:hover {
+  background: var(--tint);
+  color: var(--link);
+}
+.vault .visit:active {
+  background: var(--stroke);
+}
+.vault .siteLinks,
+.vault .directoryLinks,
+.vault .detailLinks {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+.vault .directoryLinks {
+  max-width: 65%;
+  justify-content: flex-end;
+  padding: 7px 0;
+}
+.vault .siteLinks {
+  margin-top: 12px;
+  background: var(--surface);
+  padding: 9px 15px;
+  border: var(--hair);
+  gap: 5px;
+  border-radius: var(--r);
+}
+.vault .linkHeading {
+  margin-right: 12px;
+  font-size: 0.93em;
+}
+.vault .linkHeading b {
+  overflow-wrap: anywhere;
+}
+.vault .linkHeading svg {
+  color: var(--muted);
+}
+.vault .siteLinks .btn {
+  margin-left: auto;
+}
+.vault .detailLinks {
+  margin-bottom: 16px;
+  border-radius: var(--r);
+  border: var(--hair);
+  background: var(--bg);
+}
+.vault .compactLinks {
+  width: 100%;
+  margin: 0;
+  padding: 7px 11px;
+  background: none;
+  border: none;
+  border-radius: 0;
+  gap: 1px;
+}
+.vault .compactLinks + .compactLinks {
+  border-top: var(--hair);
+}
+.vault .compactLinks .linkHeading {
+  margin-right: 4px;
+  font-size: 0.88em;
+  min-width: 5.8em;
+}
+.vault .E dialog.drawer {
+  background: var(--bg);
+  box-shadow: -10px 0 48px #10254021;
+}
+.vault .E dialog.drawer .modalTop,
+.vault .E dialog.drawer .modalActions {
+  background: var(--surface);
+}
+.vault .E dialog.drawer::backdrop {
+  background: rgba(20, 31, 52, 0.21);
+  backdrop-filter: blur(1.5px);
+}
+.vault .E dialog.drawer .detailLinks {
+  background: var(--surface);
+}
+.vault .E .identity {
+  padding: 4px 1px;
+  margin-bottom: 16px;
+}
+.vault .E .sites {
+  display: grid;
+  gap: 12px;
+}
+.vault .sites .between h4 {
+  margin: 0;
+}
+.vault .addressLine .addressName {
+  width: 29%;
+}
+.vault .addressLine .addressValue {
+  flex: 1;
+}
+.vault .E .sites .bad {
+  font-size: 0.93em;
+}
+.vault .E .folio .hint {
+  margin-top: 12px;
+}
+@container (max-width:790px) {
+  .vault .accountSummary {
+    display: block;
+    padding-block: 9px;
+  }
+  .vault .rowContext {
+    width: auto;
+  }
+  .vault .rowProject {
+    display: none;
+  }
+  .vault .rowNote {
+    margin-top: 3px;
+    gap: 5px;
+  }
+  .vault .rowNote > span {
+    -webkit-line-clamp: 1;
+  }
+}
+@container (max-width:600px) {
+  .vault .folioOpen .due,
+  .vault .folioOpen .status {
+    display: none;
+  }
+  .vault .E .heroText {
+    width: 74%;
+    padding: 21px 16px;
+  }
+  .vault .E .heroText h1 {
+    font-size: 1.6em;
+  }
+  .vault .E .heroText p {
+    font-size: 0.87em;
+    color: var(--ink);
+  }
+  .vault .E .folioHero .landscape {
+    width: 66%;
+    mask-image: linear-gradient(90deg, transparent 6%, #000 79%);
+  }
+  .vault .E .coverArt {
+    mask-image: linear-gradient(90deg, transparent, #0001 38%, #000 93%);
+  }
+  .vault .E .coverButton span {
+    display: none;
+  }
+  .vault .E .coverButton {
+    right: 9px;
+    top: 9px;
+    width: 32px;
+    padding: 0;
+    justify-content: center;
+  }
+  .vault .folioRow {
+    gap: 1px;
+    padding-inline: 9px;
+  }
+  .vault .folioOpen {
+    gap: 9px;
+  }
+  .vault .folioOpen .brand,
+  .vault .folderIcon {
+    width: 33px;
+    height: 33px;
+  }
+  .vault .folioRow .btn.icon,
+  .vault .folioRow .justIcon {
+    width: 29px;
+  }
+  .vault .folioRow + .folioRow:before {
+    left: 52px;
+  }
+  .vault .directoryRow {
+    flex-wrap: wrap;
+  }
+  .vault .directoryLinks {
+    order: 5;
+    width: 100%;
+    max-width: 100%;
+    justify-content: flex-start;
+    padding: 0 0 8px 32px;
+  }
+  .vault .directoryLinks:empty {
+    display: none;
+  }
+  .vault .siteLinks {
+    padding: 8px 10px;
+  }
+  .vault .siteLinks .linkHeading {
+    flex: 1 0 65%;
+  }
+  .vault .siteLinks .btn {
+    order: 1;
+  }
+  .vault .siteLinks .visit {
+    order: 2;
+  }
+}
+@media (max-width: 929px) {
+  .vault .folioTop {
+    padding-inline: 3.5%;
+    gap: 8px;
+  }
+  .vault .folioTop .new span {
+    display: none;
+  }
+  .vault .folio .paper {
+    width: 93%;
+  }
+  .vault .folioTop .btn.primary {
+    padding-inline: 10px;
+  }
+}
+@media (max-width: 640px) {
+  .vault .folioTop {
+    padding: 10px 12px;
+    gap: 5px;
+  }
+  .vault .folioTop .toolset {
+    gap: 2px;
+  }
+  .vault .folioTop .toolset .btn {
+    width: 31px;
+  }
+  .vault .folioTop .toolset .btn.primary {
+    width: auto;
+  }
+  .vault .folioTop kbd {
+    display: none;
+  }
+  .vault .folio .paper {
+    padding-top: 15px;
+  }
+  .vault .folioTop .searchbox {
+    padding-inline: 6px;
+  }
+  .vault .folioTop .searchbox input {
+    font-size: 0.9em;
+  }
+  .vault .E .detailLinks .linkHeading {
+    flex: 1 0 62%;
+  }
+}
+@media (max-width: 410px) {
+  .vault .folioTop {
+    flex-wrap: wrap;
+  }
+  .vault .folioTop .searchbox {
+    order: 3;
+    max-width: none;
+    flex: 1 0 100%;
+  }
+  .vault .folioTop .toolset .btn {
+    width: 36px;
+  }
+  .vault .folioTop .new span {
+    display: block;
+  }
+  .vault .E .managerRow {
+    gap: 1px;
+  }
+}
+
+.vault .bookIndex {
+  margin-top: calc(20 * var(--v));
+}
+.vault .E .directoryLinks .visit:not(.subtleLink) {
+  gap: 3px;
+}
+
+.vault .E .heroText h1 {
+  overflow-wrap: anywhere;
+}
+@container (max-width:600px) {
+  .vault .E .folioHero .coverArt {
+    mask-image: linear-gradient(90deg, transparent 6%, #0001 38%, #000 94%);
+  }
+}
+@media (max-width: 520px) {
+  .vault .E .folioTop .toolset .btn.primary {
+    min-width: 32px;
+  }
+  .vault .E .folioTop {
+    flex-wrap: wrap;
+  }
+  .vault .E .folioTop .searchbox {
+    order: 3;
+    max-width: none;
+    flex: 1 0 100%;
+  }
+  .vault .E .folioTop .new span {
+    display: block;
+  }
+}

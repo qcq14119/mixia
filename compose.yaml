@@ -1,0 +1,18 @@
+services:
+  mixia:
+    build: .
+    restart: unless-stopped
+    init: true
+    ports:
+      - "127.0.0.1:${MIXIA_PORT:-7330}:7330"
+    environment:
+      PUBLIC_ORIGIN: "${PUBLIC_ORIGIN:-}"
+      LOCK_TIMEOUT_MIN: "${LOCK_TIMEOUT_MIN:-30}"
+    volumes:
+      - vault:/app/data
+    read_only: true
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+volumes:
+  vault:

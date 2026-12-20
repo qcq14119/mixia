@@ -1,0 +1,238 @@
+.vault .app {
+  --bg: #f6f7fa;
+  --ink: #19212e;
+  --primary: #1475ec;
+  --accent: #e79017;
+  --on: white;
+  --font:
+    -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei UI',
+    'Microsoft YaHei', sans-serif;
+  --size: 14px;
+  --weight: 450;
+  --r: 13px;
+  --shadow: 0.08;
+  --line: 1px;
+  --space: 1;
+  --density: 1;
+  --side: 232px;
+  --ms: 180ms;
+}
+.vault .app.dark {
+  --bg: #15171d;
+  --ink: #f1f3fa;
+}
+.vault .navToggle {
+  display: none;
+}
+.vault .sideFoot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.vault .text strong svg {
+  display: inline-block;
+  vertical-align: middle;
+}
+.vault .otpMark {
+  color: var(--link);
+}
+.vault .times {
+  margin: 22px 3px;
+  display: block;
+  line-height: 1.8;
+}
+.vault .identity > div,
+.vault .meta,
+.vault .linkHeading {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.vault .status {
+  overflow: hidden;
+  white-space: nowrap;
+}
+.vault .status:before {
+  flex: none;
+}
+.vault .value {
+  white-space: pre-wrap;
+}
+.vault .credential button[title='点击复制动态码'] {
+  background: var(--faint);
+  padding: 5px 9px;
+  border-radius: 8px;
+}
+.vault .credential .font-mono {
+  color: var(--link);
+}
+.vault .credential .absolute {
+  color: var(--muted);
+}
+.vault .sideScroll {
+  scrollbar-width: thin;
+  scrollbar-color: transparent transparent;
+}
+.vault .sideScroll:hover {
+  scrollbar-color: var(--stroke) transparent;
+}
+.vault .siteLinks .visit,
+.vault .directoryLinks .visit {
+  max-width: 100%;
+}
+.vault .paper h3 {
+  overflow-wrap: anywhere;
+}
+.vault .btn.primary {
+  background: #096bdf;
+}
+.vault .btn.primary:hover:not(:disabled) {
+  background: #096bdf;
+}
+.legacy .accountSheet {
+  width: min(480px, 100%);
+  animation: slide 0.18s ease-out;
+}
+.legacy .accountSheet form > * {
+  flex-shrink: 0;
+}
+.legacy .accountSheet form {
+  padding-bottom: 0;
+}
+
+.legacy .bg-slate-900 {
+  background: #096bdf;
+}
+.legacy .bg-slate-900:hover {
+  background: #075ac0;
+}
+.legacy :is(input, textarea, select):focus-visible {
+  border-color: #1475ec;
+  box-shadow: 0 0 0 2px #1475ec30;
+}
+.legacy.night {
+  color-scheme: dark;
+  color: #edf1f8;
+}
+.legacy.night :is(.bg-white, input, textarea, select) {
+  background: #21252e;
+  color: #edf1f8;
+}
+.legacy.night :is(.text-slate-900, .text-slate-800, .text-slate-700, .text-slate-950) {
+  color: #edf1f8;
+}
+.legacy.night :is(.text-slate-400, .text-slate-500, .text-slate-600) {
+  color: #bec7d8;
+}
+.legacy.night :is(.border-slate-100, .border-slate-200, .border-slate-300, .border) {
+  border-color: #414756;
+}
+.legacy.night :is(.bg-slate-50, .bg-slate-100, .hover\:bg-slate-100:hover, .hover\:bg-slate-50:hover) {
+  background: #303541;
+}
+.legacy.night .text-blue-600 {
+  color: #7cb5ff;
+}
+@media (max-width: 929px) {
+  .vault .side {
+    display: none;
+  }
+  .vault .navToggle {
+    display: flex;
+  }
+}
+@media (max-width: 540px) {
+  .vault .meta {
+    grid-template-columns: 1fr;
+  }
+  .vault .meta > div + div {
+    border-top: var(--hair);
+  }
+  .vault dialog.drawer {
+    width: 100%;
+  }
+  .vault .modalContent {
+    padding-inline: 14px;
+  }
+  .vault .formgrid {
+    grid-template-columns: 1fr;
+  }
+  .vault .addressName {
+    min-width: 65px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .vault *,
+  .legacy * {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+.vault .status.noStatus:before {
+  visibility: hidden;
+}
+.vault span.visit {
+  pointer-events: none;
+}
+.vault .visit.justIcon {
+  flex-shrink: 0;
+}
+.vault .addressLine .addressName {
+  max-width: 33%;
+}
+.vault .brand {
+  overflow: hidden;
+}
+.legacy .accountSheet form {
+  scroll-padding-bottom: 72px;
+}
+.legacy .accountSheet input[type='date'] {
+  color: transparent;
+}
+.vault .app.dark .navitem.selected {
+  color: #fff;
+}
+.vault .modalActions {
+  flex-wrap: wrap;
+}
+@media (max-width: 640px) {
+  .legacy .importPanel {
+    overflow-y: auto;
+  }
+  .legacy .importPanel > div {
+    flex-shrink: 0;
+    flex-basis: auto;
+    flex-wrap: wrap;
+    padding-inline: 13px;
+  }
+  .legacy .importPanel > div:nth-child(2) > div {
+    width: 100%;
+    min-width: 100%;
+  }
+  .legacy .importPanel select,
+  .legacy .importPanel input {
+    min-width: 0;
+  }
+  .legacy .importPanel button {
+    flex-shrink: 0;
+  }
+  .legacy .importPanel > div:last-child {
+    position: sticky;
+    bottom: 0;
+    background: inherit;
+    justify-content: flex-end;
+  }
+  .legacy .importPanel > div:last-child button {
+    padding-inline: 10px;
+  }
+}
+.vault .folioRow[data-item] {
+  content-visibility: auto;
+  contain-intrinsic-block-size: auto 71px;
+}
+.vault .folioRow .due {
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+.vault .credential .value {
+  word-break: break-word;
+}

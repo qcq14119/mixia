@@ -1,0 +1,409 @@
+.vault .serviceTabs {
+  display: flex;
+  gap: 23px;
+  border-bottom: var(--hair);
+  margin: 15px 0 18px;
+}
+.vault .serviceTabs button {
+  gap: 8px;
+  color: var(--muted);
+  font-size: 0.96em;
+  padding: 11px 2px;
+  border-radius: 0;
+  border-bottom: 2px solid transparent;
+}
+.vault .serviceTabs button[aria-pressed='true'] {
+  color: var(--link);
+  border-color: var(--primary);
+  font-weight: 620;
+}
+.vault .serviceTabs button small {
+  color: inherit;
+}
+.vault .serviceList {
+  --svc-cols: minmax(0, 1.25fr) minmax(0, 1fr) minmax(0, 0.7fr);
+  --svc-tools: 116px;
+}
+.vault .svcHeader,
+.vault .svcOpen {
+  display: grid;
+  grid-template-columns: var(--svc-cols);
+  gap: 20px;
+}
+.vault .svcHeader {
+  padding: 11px calc(16px + var(--svc-tools)) 11px 16px;
+  font-size: 0.85em;
+  background: var(--faint);
+  color: var(--muted);
+}
+.vault .svcRow {
+  display: flex;
+  align-items: center;
+  border-top: var(--hair);
+  padding-inline: 16px;
+}
+.vault .svcRow:hover {
+  background: var(--faint);
+}
+.vault .svcOpen {
+  flex: 1;
+  min-height: 78px;
+  text-align: left;
+  padding: 12px 0;
+  border-radius: 0;
+}
+.vault .svcName {
+  display: flex;
+  gap: 13px;
+  min-width: 0;
+  align-items: center;
+}
+.vault .svcBadge {
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  flex: none;
+  background: var(--tint);
+  color: var(--link);
+  border-radius: 10px;
+}
+.vault .svcBadge[data-kind='应用'],
+.vault .svcBadge[data-kind='网站'] {
+  color: var(--pos);
+  background: color-mix(in srgb, var(--pos) 11%, transparent);
+}
+.vault .svcBadge[data-kind='API'],
+.vault .svcBadge[data-kind='数据库'] {
+  color: light-dark(#7951c5, #b899fa);
+  background: #8962d81c;
+}
+.vault .svcTools {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 4px;
+  flex: 0 0 var(--svc-tools);
+}
+.vault .svcAccount,
+.vault .svcWhere > span {
+  font-size: 0.93em;
+  margin: 0;
+  color: var(--ink);
+}
+.vault .svcHeading {
+  border-top: var(--hair);
+  padding-top: 14px;
+}
+.vault .svcHeading h4 {
+  margin-bottom: 4px;
+}
+.vault .formgrid .clearServicePass {
+  display: flex;
+  gap: 7px;
+  align-items: center;
+}
+.vault .empty p {
+  color: var(--muted);
+  margin: 0 0 12px;
+}
+@container (max-width: 825px) {
+  .vault .serviceList {
+    --svc-cols: minmax(0, 1.1fr) minmax(0, 1fr);
+  }
+  .vault .svcAccount,
+  .vault .svcHeader span:last-child {
+    display: none;
+  }
+}
+@container (max-width: 620px) {
+  .vault .svcHeader {
+    display: none;
+  }
+  .vault .svcRow {
+    padding-inline: 10px;
+  }
+  .vault .svcRow:first-of-type {
+    border: 0;
+  }
+  .vault .svcOpen {
+    display: block;
+  }
+  .vault .svcName {
+    gap: 9px;
+  }
+  .vault .svcTools {
+    flex-basis: 92px;
+    gap: 0;
+  }
+  .vault .svcTools .btn.icon,
+  .vault .svcTools .visit.justIcon {
+    width: 30px;
+  }
+  .vault .svcWhere {
+    display: block;
+    padding-left: 47px;
+  }
+  .vault .svcWhere > span:not(:empty) {
+    font-size: 0.86em;
+    color: var(--muted);
+    margin-top: 4px;
+  }
+  .vault .svcWhere small {
+    display: none;
+  }
+}
+
+.vault .projectAccounts p {
+  font-size: 0.925em;
+  overflow-wrap: anywhere;
+  color: var(--muted);
+  margin: 0 0 14px;
+}
+.vault .projectAccounts .searchbox {
+  margin-bottom: 12px;
+}
+.vault .projectAccounts label {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  cursor: pointer;
+  padding: 10px;
+  border-radius: var(--rad);
+}
+.vault .projectAccounts label:hover {
+  background: var(--faint);
+}
+.vault .projectAccounts label:has(input:checked) {
+  background: var(--tint);
+}
+.vault .linkOnly .svcHeader,
+.vault .linkOnly .svcWhere,
+.vault .linkOnly .svcAccount {
+  display: none;
+}
+.vault .linkOnly .svcRow:first-of-type {
+  border: 0;
+}
+.vault .linkOnly .svcOpen {
+  display: block;
+}
+.vault .linkOnly .svcTools {
+  flex-basis: auto;
+}
+.vault .addServiceInfo {
+  font-size: 0.92em;
+  color: var(--link);
+  padding: 6px 9px;
+}
+.vault .addServiceInfo:hover {
+  background: var(--tint);
+}
+.vault .linkOnly .svcTools .btn[aria-label='补充服务信息'] {
+  display: none;
+}
+.vault .empty p {
+  text-align: center;
+}
+.vault .empty .btn.outline {
+  outline: none;
+}
+.vault .empty .btn.outline:focus-visible {
+  outline: 2px solid var(--primary);
+}
+@container (max-width: 620px) {
+  .vault .addServiceInfo {
+    display: none;
+  }
+  .vault .linkOnly .svcTools .btn[aria-label='补充服务信息'] {
+    display: flex;
+  }
+}
+
+.vault .linkOptions,
+.vault .accountFilters {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.vault .accountFilters select {
+  border: var(--hair);
+  border-radius: var(--rad);
+  color: var(--ink);
+  padding: 0 7px;
+  height: 36px;
+  background-color: var(--surface);
+  max-width: 31%;
+}
+.vault .accountFilters .searchbox {
+  margin: 0;
+}
+.vault .createLinked {
+  color: var(--link);
+  margin-top: 10px;
+}
+.vault .accountMatches,
+.vault .linkResults {
+  max-height: 49dvh;
+  margin-top: 12px;
+  scrollbar-width: thin;
+}
+.vault .accountMatches label + label {
+  margin-top: 2px;
+}
+.vault .accountMatches input {
+  flex: none;
+}
+.vault .accountMatches p,
+.vault .linkResults p {
+  padding: 24px 8px;
+  text-align: center;
+}
+.vault .accountProjects {
+  color: var(--muted);
+  width: 100%;
+  padding: 14px 13px;
+  gap: 9px;
+  border-radius: 0 0 var(--r) var(--r);
+  border-top: var(--hair);
+  font-size: 0.91em;
+}
+.vault .accountProjects strong {
+  flex: 1;
+  color: var(--ink);
+  text-align: left;
+}
+.vault .accountProjects > span {
+  color: var(--link);
+  flex: none;
+}
+.vault .projectFold {
+  margin: 2px 0 0 32px;
+  padding: 6px;
+  color: var(--muted);
+  gap: 6px;
+  font-size: 0.9em;
+}
+.vault .projectFold:hover,
+.vault .accountProjects:hover,
+.vault .quickSite:hover,
+.vault .openProject:hover {
+  background: var(--faint);
+  color: var(--link);
+}
+.vault .linkGroup + .linkGroup {
+  margin-top: 10px;
+}
+.vault .linkGroup .between {
+  border-bottom: var(--hair);
+  padding: 4px 0;
+}
+.vault .openProject {
+  gap: 8px;
+  min-width: 0;
+  padding: 7px 8px;
+}
+.vault .openProject small,
+.vault .moreProjects {
+  flex: none;
+  white-space: nowrap;
+}
+.vault .quickSite {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  border-radius: var(--rad);
+  padding: 9px 12px;
+  color: var(--ink);
+  font-size: 0.95em;
+  text-decoration: none;
+}
+.vault .quickSite svg,
+.vault .openProject svg:first-child {
+  color: var(--link);
+}
+.vault .quickSite:focus-visible {
+  outline: 2px solid var(--link);
+  outline-offset: -2px;
+}
+.vault .quickLinks {
+  display: flex;
+  align-items: center;
+  max-width: 53%;
+  gap: 4px;
+  min-width: 0;
+}
+.vault .quickLinks .visit {
+  max-width: 13em;
+  gap: 4px;
+}
+.vault .quickLinks .extraLinks {
+  flex: none;
+  font-size: 0.88em;
+  font-weight: 550;
+  color: var(--link);
+  background: var(--tint);
+  border-radius: 9px;
+  min-width: 34px;
+  height: 27px;
+  padding: 0 8px;
+  margin: 0 6px 0 2px;
+}
+.vault .quickLinks .extraLinks:hover {
+  background: var(--primary);
+  color: var(--on);
+}
+.vault .quickLinks .narrowOnly,
+.vault .quickLinks .phoneOnly,
+.vault .extraLinks span:not(:first-child) {
+  display: none;
+}
+@container (max-width:780px) {
+  .vault .quickLinks .visit:nth-child(2),
+  .vault .extraLinks span:first-child {
+    display: none;
+  }
+  .vault .quickLinks .narrowOnly,
+  .vault .extraLinks span:nth-child(2) {
+    display: flex;
+  }
+  .vault .quickLinks {
+    max-width: 40%;
+  }
+}
+@container (max-width:550px) {
+  .vault .quickLinks .visit,
+  .vault .extraLinks span:nth-child(2) {
+    display: none;
+  }
+  .vault .quickLinks .phoneOnly,
+  .vault .extraLinks span:nth-child(3) {
+    display: flex;
+  }
+  .vault .quickLinks .extraLinks {
+    margin: 0;
+  }
+}
+
+.vault .showServices {
+  color: var(--link);
+  font-size: 0.9em;
+  padding: 6px 10px;
+}
+.vault .showServices:hover {
+  background: var(--tint);
+}
+.vault .linkGroup .between {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--surface);
+}
+.vault .quickLinks .visit:only-of-type {
+  max-width: 18em;
+}
+.vault .projectMenu .linkResults {
+  max-height: 55dvh;
+}

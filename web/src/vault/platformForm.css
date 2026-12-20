@@ -1,0 +1,102 @@
+.vault .platformForm {
+  font-size: 0.96em;
+}
+.vault .platformName,
+.vault .suggestions,
+.vault .pickBrand,
+.vault .suggestions button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.vault .platformName {
+  margin-top: 7px;
+}
+.vault .platformName input {
+  flex: 1;
+}
+.vault .pickBrand {
+  border: var(--hair);
+  background: var(--surface);
+  border-radius: var(--rad);
+  padding: 2px 6px;
+  gap: 4px;
+  color: var(--muted);
+  height: 38px;
+  min-width: 57px;
+}
+.vault .pickBrand .brand {
+  box-shadow: none;
+}
+.vault .suggestions {
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-top: 9px;
+}
+.vault .suggestions button,
+.vault .useSuggested {
+  color: var(--muted);
+  font-size: 0.92em;
+  border-radius: 7px;
+  padding: 5px 7px;
+  gap: 6px;
+}
+.vault .suggestions button {
+  background: var(--faint);
+}
+.vault .suggestions .brand {
+  width: 16px;
+  height: 16px;
+}
+.vault .platformForm button:hover,
+.vault .iconGrid [aria-pressed='true'] {
+  background: var(--tint);
+  color: var(--link);
+}
+.vault .urlHeading {
+  margin: 18px 0 6px;
+  min-height: 26px;
+}
+.vault .urlHeading small,
+.vault .useSuggested {
+  color: var(--link);
+}
+.vault .platformAddress {
+  position: relative;
+}
+.vault .platformAddress input {
+  padding-right: 36px;
+}
+.vault .platformAddress .btn {
+  position: absolute;
+  right: 3px;
+  top: 50%;
+  translate: 0 -50%;
+}
+.vault .platformForm > small,
+.vault .platformForm .bad {
+  display: block;
+  margin-top: 9px;
+  overflow-wrap: anywhere;
+}
+.vault .iconChoices {
+  margin-top: 10px;
+  border: var(--hair);
+  border-radius: var(--rad);
+  padding: 9px;
+}
+.vault .iconGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(37px, 1fr));
+  max-height: 174px;
+  overflow: auto;
+  margin: 8px 0;
+  gap: 3px;
+}
+.vault .iconGrid button {
+  min-height: 39px;
+  border-radius: 8px;
+}
+.vault .iconGrid button[aria-pressed='true'] {
+  box-shadow: inset 0 0 0 1px var(--primary);
+}
