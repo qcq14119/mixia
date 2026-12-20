@@ -11,6 +11,7 @@
     "build": "npm --prefix server run build && npm --prefix web run build",
     "start": "node server/dist/index.js",
     "launch": "node scripts/launch.cjs",
+    "package:win": "powershell.exe -NoProfile -File scripts/windows/build.ps1",
     "test": "node --test server/tests/*.cjs"
   },
   "devDependencies": {

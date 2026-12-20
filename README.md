@@ -6,6 +6,24 @@
 
 ## 快速开始
 
+### Windows 免安装版
+
+**[下载密匣 Windows x64 单文件版](https://github.com/qcq14119/mixia/releases/latest/download/Mixia-Windows-x64.exe)** · [版本说明与校验文件](https://github.com/qcq14119/mixia/releases/latest)
+
+适用于 Windows 10 / 11 x64（使用系统自带的 .NET Framework 4.7.2 或更高版本）。只下载 EXE 即可，无需安装 Node.js、npm 或数据库，也无需管理员权限。
+
+1. 双击 EXE。首次启动会在当前用户目录准备运行文件，然后用默认浏览器打开密匣。设置至少 12 位的独立主密码并妥善保管。
+2. 关闭浏览器标签后，密匣仍在系统托盘运行。单击柴犬图标或再次双击 EXE 可重新打开页面。右键托盘图标可打开数据目录或选择「锁定并退出」。
+3. 备份时先锁定并退出，再复制整个 `%LOCALAPPDATA%\Mixia\data` 目录到安全位置。升级时退出旧版，下载并双击新版即可沿用原库。不同电脑和 Windows 用户之间不会自动同步。
+
+**从源码版迁移**　EXE 默认使用独立的本地库。先停止两个版本并分别备份，再将源码版的 `data` 整个目录复制到 `%LOCALAPPDATA%\Mixia\` 下，目标应为空且不能与其他库混合。旧库沿用原主密码。封面和主题由浏览器按访问地址保存，可能需要重新设置。请勿将自己的数据目录或导出包发给朋友。
+
+EXE 只监听本机回环地址，默认端口为 17331。端口被占用时自动选用其他空闲端口，请从托盘打开。程序文件解包到 `%LOCALAPPDATA%\Mixia\runtime`。删除 EXE 不会删除本地库。
+
+此版本没有代码签名。请从本仓库的 Releases 下载。可在下载目录打开 PowerShell，运行 `Get-FileHash .\Mixia-Windows-x64.exe -Algorithm SHA256`，与同版本发布页的 SHA-256 核对。
+
+### 从源码运行或部署
+
 [下载源码 ZIP](https://github.com/qcq14119/mixia/archive/refs/heads/main.zip) 并完整解压，或运行以下命令。
 
 ```sh
@@ -13,7 +31,7 @@ git clone https://github.com/qcq14119/mixia.git
 cd mixia
 ```
 
-### Windows 和 Linux
+#### Windows 和 Linux 源码版
 
 安装 [Node.js 24 LTS](https://nodejs.org/) 及其附带的 npm。首次启动需要联网下载依赖。如果当前平台没有可用的 SQLite 原生预编译包，请准备 Python 和 C++ 编译环境，或使用下方的 Docker 方式。
 
@@ -23,7 +41,7 @@ cd mixia
 
 浏览器打开 [http://localhost:7330](http://localhost:7330)。首次设置至少 12 位的独立主密码，妥善保存，遗忘后无法恢复。旧库沿用原主密码。按 Ctrl+C 停止服务。
 
-### Linux 服务器与 Docker Compose
+#### Linux 服务器与 Docker Compose
 
 推荐使用 Docker Engine 28 或更高版本及 Compose v2。进入源码目录后执行
 
@@ -124,6 +142,10 @@ npm test
 | `PUBLIC_ORIGIN` | 额外允许的 HTTPS 站点 | 空 |
 | `LOCK_TIMEOUT_MIN` | 自动锁定分钟数 | 30 |
 | `MIXIA_PORT` | Compose 宿主机本地端口 | 7330 |
+
+### 构建 Windows 发行文件
+
+在 Windows x64 上使用 Git、Node.js 24 x64、Windows PowerShell 5.1 和 .NET Framework 自带的 C# 编译器。先提交应用源码，再在仓库根目录运行 `npm run package:win`。构建器从 Git HEAD 提取前后端源码，使用当前工作区的 `scripts/windows`，在独立目录中安装锁定依赖、构建并运行测试。运行时来自 [Node.js 官方 v24.24.0 发行目录](https://nodejs.org/dist/v24.24.0/)，下载后核对固定 SHA-256。输出在 `release/`，只分发 EXE 和对应的校验文件。
 
 ## API 速览
 

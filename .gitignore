@@ -85,6 +85,9 @@ compose.override.*
 docker-compose.override.*
 
 # Build, test, IDE and OS files
+/release/
+*.exe
+*.pdb
 node_modules/
 dist/
 build/
