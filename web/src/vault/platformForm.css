@@ -1,32 +1,77 @@
 .vault .platformForm {
   font-size: 0.96em;
 }
-.vault .platformName,
 .vault .suggestions,
-.vault .pickBrand,
-.vault .suggestions button {
+.vault .suggestions button,
+.vault .avatarBlock,
+.vault .avatarCaption,
+.vault .avatarButtons {
   display: flex;
   align-items: center;
   gap: 8px;
 }
-.vault .platformName {
-  margin-top: 7px;
+.vault .brand img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
 }
-.vault .platformName input {
-  flex: 1;
+.vault .brand.bare:has(img) {
+  background: #fff;
 }
-.vault .pickBrand {
-  border: var(--hair);
-  background: var(--surface);
-  border-radius: var(--rad);
-  padding: 2px 6px;
-  gap: 4px;
-  color: var(--muted);
-  height: 38px;
-  min-width: 57px;
+.vault .brand.bare b {
+  font-size: 0.78em;
 }
-.vault .pickBrand .brand {
-  box-shadow: none;
+.vault .avatarBlock {
+  gap: 18px;
+}
+.vault .avatarBlock input[hidden] {
+  display: none;
+}
+.vault .avatarPreview,
+.vault .changeAvatar {
+  position: relative;
+  flex: none;
+}
+.vault .avatarPreview > span:last-child {
+  position: absolute;
+  right: -5px;
+  bottom: -4px;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  color: var(--on);
+  background: var(--primary);
+  border: 2px solid var(--surface);
+  border-radius: 50%;
+}
+.vault .avatarCaption {
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.vault .avatarCaption small {
+  font-size: 0.91em;
+}
+.vault .avatarButtons {
+  margin: 6px 0 0 -6px;
+  flex-wrap: wrap;
+  gap: 2px;
+}
+.vault .avatarButtons .btn {
+  padding: 0 7px;
+  min-height: 30px;
+}
+.vault .avatarButtons .btn:first-child {
+  color: var(--link);
+}
+.vault .avatarHelp {
+  margin-bottom: 18px;
+}
+.vault .platformForm > label {
+  margin-bottom: 6px;
+}
+.vault .platformForm .iconChoices {
+  margin: 0 0 16px;
 }
 .vault .suggestions {
   flex-wrap: wrap;
@@ -88,10 +133,16 @@
 .vault .iconGrid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(37px, 1fr));
-  max-height: 174px;
+  max-height: 165px;
+  scrollbar-width: thin;
   overflow: auto;
   margin: 8px 0;
   gap: 3px;
+}
+@media (min-width: 560px) and (min-height: 830px) {
+  .vault .iconGrid {
+    max-height: 207px;
+  }
 }
 .vault .iconGrid button {
   min-height: 39px;
@@ -99,4 +150,121 @@
 }
 .vault .iconGrid button[aria-pressed='true'] {
   box-shadow: inset 0 0 0 1px var(--primary);
+}
+
+.vault .managementTop {
+  gap: 12px;
+  margin: 0 2px 12px;
+}
+.vault .platformRows {
+  max-height: min(54dvh, 510px);
+  scrollbar-width: thin;
+}
+.vault .platformRows p {
+  text-align: center;
+  padding: 24px 0;
+}
+.vault .managePlatforms > small {
+  display: block;
+  margin-top: 13px;
+}
+.vault .platformRow {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 10px 2px;
+}
+.vault .platformRow + .platformRow {
+  border-top: var(--hair);
+}
+.vault .sortPlatform {
+  display: grid;
+  gap: 1px;
+}
+.vault .sortPlatform .btn.icon {
+  min-height: 18px;
+  width: 22px;
+  border-radius: 5px;
+}
+.vault .changeAvatar {
+  margin-inline: 3px 4px;
+}
+.vault .changeAvatar > span:last-child {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  color: white;
+  border-radius: 10px;
+  background: rgb(22 36 56 / 0.64);
+  opacity: 0;
+  transition: opacity var(--trans);
+}
+.vault .changeAvatar:is(:hover, :focus-visible) > span:last-child {
+  opacity: 1;
+}
+.vault .platformRow .platformRename {
+  min-width: 0;
+  flex: 1;
+  padding: 6px 7px;
+  background: transparent;
+  border-color: transparent;
+  font-size: 1em;
+  font-weight: 550;
+}
+.vault .platformRow .platformRename:hover {
+  background: var(--faint);
+}
+.vault .platformRow small {
+  margin-right: 5px;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.vault .platformRow .siteSet {
+  color: var(--link);
+}
+.vault .platformRow .removePlatform:hover {
+  color: var(--neg);
+}
+.vault .deletePlatform {
+  display: grid;
+  gap: 14px;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 480px) {
+  .vault .platformRow {
+    gap: 2px;
+    padding: 8px 0;
+  }
+  .vault .changeAvatar {
+    margin-inline: 1px;
+  }
+  .vault .changeAvatar .brand {
+    width: 30px;
+    height: 30px;
+  }
+  .vault .platformRow .platformRename {
+    font-size: 0.94em;
+    padding-inline: 4px;
+  }
+  .vault .platformRow > .btn.icon {
+    width: 26px;
+  }
+  .vault .platformRow small {
+    margin: 0;
+    font-size: 0.79em;
+  }
+  .vault .avatarBlock {
+    gap: 13px;
+  }
+  .vault .avatarButtons .btn {
+    font-size: 0.9em;
+    padding: 0 5px;
+  }
+  .vault .managementTop {
+    gap: 7px;
+  }
+  .vault .managementTop .primary {
+    padding: 0 8px;
+  }
 }

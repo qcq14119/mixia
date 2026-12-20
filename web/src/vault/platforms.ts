@@ -186,21 +186,21 @@ export function suggestions(name: string) {
   return presets.filter((p) => p !== exact && p.aliases.some((a) => a.startsWith(term))).slice(0, 4)
 }
 
-// 外观偏好只存平台编号和内置图标标识，不存平台名、网址或凭证。
-const iconKey = (id: number) => 'am:platform-icon:' + id
-export function readIcon(id: number) {
-  try {
-    return localStorage.getItem(iconKey(id)) || ''
-  } catch {
-    return ''
+// 旧版浏览器偏好仅作回退。保存平台后使用数据库中的头像。
+export function platformAvatar(p: { avatar?: string | null; id?: number }) {
+  if (p.avatar) return p.avatar
+  if (p.id) {
+    try {
+      const old = localStorage.getItem('am:platform-icon:' + p.id)
+      if (old === 'initial') return old
+      if (old && presets.some((item) => item.name === old)) return 'preset:' + old
+    } catch {}
   }
+  return 'auto'
 }
-export function writeIcon(id: number, value: string) {
-  if (value) localStorage.setItem(iconKey(id), value)
-  else localStorage.removeItem(iconKey(id))
-}
+
 export function resolveBrand(name: string, url?: string | null, override?: string) {
   if (override === 'initial') return
-  if (override) return presets.find((p) => p.name === override)
+  if (override?.startsWith('preset:')) return presets.find((p) => 'preset:' + p.name === override)
   return matchName(name) ?? matchUrl(url)
 }

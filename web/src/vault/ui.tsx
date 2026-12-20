@@ -1,8 +1,7 @@
 import React, { useRef, useLayoutEffect } from 'react'
 import { Globe2, ArrowUpRight, X, type LucideIcon, type LucideProps } from 'lucide-react'
-import { platformColor } from '../utils'
 import type { Platform } from '../types'
-import { readIcon, resolveBrand } from './platforms'
+import { platformAvatar, resolveBrand } from './platforms'
 export const cn = (...s: unknown[]) => s.filter(Boolean).join(' ')
 export function Icon({ i: I, size = 17, ...props }: LucideProps & { i: LucideIcon }) {
   return <I aria-hidden="true" size={size} strokeWidth={1.8} {...props} />
@@ -39,13 +38,14 @@ export function Btn({
 }
 
 type BrandProps = {
-  p: Pick<Platform, 'name'> & Partial<Pick<Platform, 'color' | 'id' | 'url'>>
+  p: Pick<Platform, 'name'> & Partial<Pick<Platform, 'avatar' | 'id' | 'url'>>
   size?: number
   override?: string
 }
 export function Brand({ p, size = 38, override }: BrandProps) {
-  const choice = override ?? (p.id ? readIcon(p.id) : '')
-  const preset = resolveBrand(p.name, p.url, choice)
+  const choice = override ?? platformAvatar(p)
+  const image = choice.startsWith('data:image/png;base64,')
+  const preset = image ? undefined : resolveBrand(p.name, p.url, choice)
   const name = preset?.name,
     ico = preset?.icon
   return (
@@ -56,11 +56,13 @@ export function Brand({ p, size = 38, override }: BrandProps) {
       style={
         {
           '--scale': size + 'px',
-          '--color': platformColor(p.name, p.color || preset?.color),
+          '--color': preset?.color || '#42659b',
         } as React.CSSProperties
       }
     >
-      {name?.startsWith('Outlook') ? (
+      {image ? (
+        <img src={choice} alt="" draggable={false} />
+      ) : name?.startsWith('Outlook') ? (
         <svg viewBox="0 0 24 24" fill="none">
           <rect x="6" y="2" width="16" height="19" rx="2" fill="#0364B8" />
           <path fill="#28A8EA" d="M7 6H22V16H7z" />
@@ -107,7 +109,7 @@ export function Brand({ p, size = 38, override }: BrandProps) {
           <path d={ico.path} />
         </svg>
       ) : (
-        <b>{p?.name?.[0] || '?'}</b>
+        <b>{Array.from(p.name.trim())[0]?.toUpperCase() || '?'}</b>
       )}
     </span>
   )

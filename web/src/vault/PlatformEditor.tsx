@@ -1,28 +1,30 @@
 import './platformForm.css'
-import { useState } from 'react'
-import { Check, ChevronDown, Globe2, X } from 'lucide-react'
-import { platformColor } from '../utils'
+import { useRef, useState } from 'react'
+import { Camera, Check, ChevronDown, ImagePlus, RotateCcw, X } from 'lucide-react'
+import { makeAvatar } from './avatar'
 import { api } from '../api'
 import type { Platform } from '../types'
 import { useToast } from '../Toast'
 import { Brand, Btn, Icon, Modal, webAddress } from './ui'
-import { presets, matchName, readIcon, writeIcon, suggestions, resolveBrand } from './platforms'
+import { presets, matchName, platformAvatar, suggestions, resolveBrand } from './platforms'
 
-type Props = { entry?: Platform; close: () => void; saved: (id: number) => void }
-export function PlatformEditor({ entry, close, saved }: Props) {
+type Props = { entry?: Platform; showIcons?: boolean; close: () => void; saved: (id: number) => void }
+export function PlatformEditor({ entry, close, saved, showIcons = false }: Props) {
   const toast = useToast()
   const [name, setName] = useState(entry?.name ?? '')
   // undefined 跟随名称联想。空字符串表示用户主动清空，或原有记录没有网址。
   const [manual, setManual] = useState<string | undefined>(entry ? (entry.url ?? '') : undefined)
-  const [color, tint] = useState(entry?.color ?? null)
-  const [icon, choose] = useState(() => (entry ? readIcon(entry.id) : ''))
-  const [picking, toggle] = useState(false)
+  const [icon, choose] = useState(() => (entry ? platformAvatar(entry) : 'auto'))
+  const [picking, toggle] = useState(showIcons)
+  const [reading, setReading] = useState(false)
+  const file = useRef<HTMLInputElement>(null)
+  const custom = icon.startsWith('data:image/png;base64,')
   const [busy, wait] = useState(false)
   const [error, warn] = useState('')
   const match = matchName(name)
   const address = manual ?? match?.url ?? ''
   const url = webAddress(address)
-  const brand = resolveBrand(name, url, icon)
+  const brand = custom ? undefined : resolveBrand(name, url, icon)
   const options = entry && entry.name === name ? [] : suggestions(name)
   function rename(value: string) {
     setName(value)
@@ -34,25 +36,39 @@ export function PlatformEditor({ entry, close, saved }: Props) {
   }
   function selectIcon(value: string) {
     choose(value)
+    warn('')
     toggle(false)
+  }
+  async function upload(image?: File) {
+    if (!image || reading || busy) return
+    setReading(true)
+    warn('')
+    try {
+      selectIcon(await makeAvatar(image))
+    } catch (error) {
+      toggle(false)
+      warn(error instanceof Error ? error.message : '头像处理失败')
+    } finally {
+      setReading(false)
+    }
   }
   async function submit(e: React.FormEvent) {
     e.preventDefault()
-    if (busy) return
+    if (busy || reading) return
     if (!name.trim()) return warn('请填写平台名称')
     if (address.trim() && !url) return warn('请检查网址，仅支持不含登录凭证的 HTTP 或 HTTPS 地址')
     wait(true)
     try {
       let id = entry?.id
-      if (entry) await api.updatePlatform(entry.id, { name: name.trim(), color, url: url || null })
-      else id = (await api.createPlatform(name.trim(), color, url || null)).platform.id
+      if (entry)
+        await api.updatePlatform(entry.id, {
+          ...(name.trim() !== entry.name && { name: name.trim() }),
+          ...(url !== (entry.url ?? '') && { url: url || null }),
+          avatar: icon,
+        })
+      else id = (await api.createPlatform(name.trim(), icon, url || null)).platform.id
       if (id === undefined) throw new Error('未获取到平台编号')
-      try {
-        if (icon !== readIcon(id)) writeIcon(id, icon)
-        toast.success(entry ? '平台已保存' : '平台已创建')
-      } catch {
-        toast.info('平台已保存，当前浏览器无法保存图标偏好')
-      }
+      toast.success(entry ? '平台已保存' : '平台已创建')
       saved(id)
     } catch (e) {
       warn(e instanceof Error ? e.message : '保存失败')
@@ -64,63 +80,113 @@ export function PlatformEditor({ entry, close, saved }: Props) {
     <Modal
       title={entry ? '编辑平台' : '新建平台'}
       close={() => {
-        if (!busy) {
-          if (picking) toggle(false)
-          else close()
-        }
+        if (!busy) close()
       }}
       actions={
         <>
           <Btn onClick={close} disabled={busy}>
             取消
           </Btn>
-          <Btn form="platform-form" type="submit" cls="primary" i={Check} disabled={busy}>
+          <Btn form="platform-form" type="submit" cls="primary" i={Check} disabled={busy || reading}>
             保存平台
           </Btn>
         </>
       }
     >
       <form id="platform-form" onSubmit={submit} autoComplete="off" className="platformForm">
-        <label className="single" htmlFor="platform-name">
-          平台名称
-        </label>
-        <div className="platformName">
+        <div
+          className="avatarBlock"
+          onDragOver={(e) => e.preventDefault()}
+          onDrop={(e) => {
+            e.preventDefault()
+            void upload(e.dataTransfer.files[0])
+          }}
+        >
           <button
+            className="avatarPreview"
             type="button"
-            className="pickBrand"
-            aria-label="选择平台图标"
-            aria-expanded={picking}
-            title={'选择平台图标 · ' + (brand?.name || '首字')}
-            onClick={() => toggle(!picking)}
+            aria-label="更换平台头像"
+            title="上传头像"
+            onClick={() => file.current?.click()}
+            disabled={reading || busy}
           >
-            {name.trim() || brand ? (
-              <Brand p={{ name: name.trim(), color, url }} override={icon} size={32} />
-            ) : (
-              <Icon i={Globe2} size={20} />
-            )}
-            <Icon i={ChevronDown} size={13} />
+            <Brand p={{ name: name.trim(), url }} override={icon} size={62} />
+            <span>
+              <Icon i={Camera} size={13} />
+            </span>
           </button>
+          <div className="avatarControls">
+            <div className="avatarCaption">
+              <b>平台头像</b>
+              <small aria-live="polite">
+                {reading
+                  ? '处理中…'
+                  : custom
+                    ? '自定义图片'
+                    : icon === 'auto'
+                      ? '自动匹配 · ' + (brand?.name || '名称首字')
+                      : brand?.name || '名称首字'}
+              </small>
+            </div>
+            <div className="avatarButtons">
+              <Btn
+                i={ImagePlus}
+                size={15}
+                onClick={() => file.current?.click()}
+                disabled={reading || busy}
+              >
+                {custom ? '更换图片' : '上传图片'}
+              </Btn>
+              <Btn
+                aria-expanded={picking}
+                active={picking}
+                onClick={() => toggle(!picking)}
+                disabled={reading || busy}
+              >
+                内置头像
+                <Icon i={ChevronDown} size={13} />
+              </Btn>
+              {icon !== 'auto' && (
+                <Btn
+                  i={RotateCcw}
+                  size={13}
+                  onClick={() => selectIcon('auto')}
+                  disabled={reading || busy}
+                >
+                  恢复默认
+                </Btn>
+              )}
+            </div>
+          </div>
           <input
-            id="platform-name"
-            data-focus=""
-            value={name}
-            placeholder="如 GitHub、Google、Outlook"
-            maxLength={80}
-            onChange={(e) => rename(e.target.value)}
+            ref={file}
+            type="file"
+            hidden
+            aria-label="选择头像文件"
+            accept=".png,.jpg,.jpeg,.webp,.ico"
+            onChange={(e) => {
+              void upload(e.target.files?.[0])
+              e.target.value = ''
+            }}
           />
         </div>
-        {picking ? (
+        <small className="avatarHelp">可拖入 PNG、JPG、WebP 或 ICO 图片，最大 5 MB。</small>
+        {picking && (
           <div className="iconChoices">
             <div className="between">
               <div className="inline">
-                <Btn active={!icon} onClick={() => selectIcon('')}>
+                <Btn active={icon === 'auto'} disabled={reading} onClick={() => selectIcon('auto')}>
                   自动匹配
                 </Btn>
-                <Btn active={icon === 'initial'} onClick={() => selectIcon('initial')}>
+                <Btn
+                  active={icon === 'initial'}
+                  disabled={reading}
+                  onClick={() => selectIcon('initial')}
+                >
                   名称首字
                 </Btn>
               </div>
-              <Btn label="收起图标" i={X} onClick={() => toggle(false)} />
+              <Btn label="收起头像" i={X} onClick={() => toggle(false)} />
             </div>
             <div className="iconGrid">
               {presets
@@ -131,39 +197,36 @@ export function PlatformEditor({ entry, close, saved }: Props) {
                     key={p.name}
                     title={p.name}
                     aria-label={'使用' + p.name + '图标'}
-                    aria-pressed={icon === p.name}
-                    onClick={() => selectIcon(p.name)}
+                    aria-pressed={icon === 'preset:' + p.name}
+                    disabled={reading}
+                    onClick={() => selectIcon('preset:' + p.name)}
                   >
                     <Brand p={p} size={30} />
                   </button>
                 ))}
             </div>
-            <div className="between">
-              <label className="inline">
-                平台颜色
-                <input
-                  type="color"
-                  value={platformColor(name, color || brand?.color)}
-                  onChange={(e) => tint(e.target.value)}
-                />
-              </label>
-              <Btn disabled={!color} onClick={() => tint(null)}>
-                恢复默认色
-              </Btn>
-            </div>
-            <small>自选图标仅保存在当前浏览器。</small>
           </div>
-        ) : (
-          !!options.length && (
-            <div className="suggestions" aria-label="常用平台">
-              {options.map((p) => (
-                <button key={p.name} type="button" onClick={() => rename(p.name)}>
-                  <Brand size={16} p={p} />
-                  {p.name}
-                </button>
-              ))}
-            </div>
-          )
+        )}
+        <label className="single" htmlFor="platform-name">
+          平台名称
+        </label>
+        <input
+          id="platform-name"
+          data-focus={showIcons ? undefined : ''}
+          value={name}
+          placeholder="如 GitHub、Google、Outlook"
+          maxLength={80}
+          onChange={(e) => rename(e.target.value)}
+        />
+        {!!options.length && !picking && (
+          <div className="suggestions" aria-label="常用平台">
+            {options.map((p) => (
+              <button key={p.name} type="button" onClick={() => rename(p.name)}>
+                <Brand size={16} p={p} />
+                {p.name}
+              </button>
+            ))}
+          </div>
         )}
         <div className="between urlHeading">
           <label htmlFor="platform-url">平台网址</label>

@@ -17,6 +17,7 @@ export interface Project {
   links: Service[]
 }
 export interface Platform {
+  avatar?: string | null
   url: string | null
   id: number
   name: string

@@ -30,3 +30,4 @@ ico/**
 **/node_modules/**
 **/secrets/**
 **/private/**
+local-tests/**

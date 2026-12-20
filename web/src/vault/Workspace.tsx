@@ -499,7 +499,7 @@ export default function Workspace({ lock }: { lock: () => void }) {
     onStatusesChanged: load,
     onClose: close,
   }
-  const legacy = panel === 'edit' || panel === 'manager' || panel === 'export' || panel === 'import'
+  const legacy = panel === 'edit' || panel === 'export' || panel === 'import'
   const back = () => {
     if (a) {
       warn('')
@@ -811,6 +811,9 @@ export default function Workspace({ lock }: { lock: () => void }) {
               }}
             />
           )}
+          {panel === 'manager' && (
+            <PlatformManager platforms={platforms} onClose={close} onChanged={load} />
+          )}
           {newPlatform && (
             <PlatformEditor
               close={() => setNewPlatform(null)}
@@ -950,15 +953,6 @@ export default function Workspace({ lock }: { lock: () => void }) {
               el.querySelector<HTMLElement>('button')?.focus()
           }}
         >
-          {panel === 'manager' && (
-            <PlatformManager
-              onNewPlatform={() => setNewPlatform({})}
-              onEditSite={(entry) => edit({ kind: 'platform', entry })}
-              platforms={platforms}
-              onClose={close}
-              onChanged={load}
-            />
-          )}
           {panel === 'edit' && <AccountForm {...formProps} account={editing} onSaved={load} />}
           {panel === 'import' && <ImportDialog {...formProps} onImported={load} />}
           {panel === 'export' && (

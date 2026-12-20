@@ -14,22 +14,48 @@ interface PlatformRow {
   name: string
   url: string | null
   color: string | null
+  avatar: string | null
   sort_order: number
   created_at: number
   account_count: number
+}
+
+// 头像是本地图标标识或前端缩放后的静态 PNG，不允许远程地址。
+function validAvatar(value: unknown) {
+  if (value === undefined || value === null) return true
+  if (typeof value !== 'string' || value.length > 100000) return false
+  if (/^(auto|initial|preset:[\p{L}\p{N}. -]{1,64})$/u.test(value)) return true
+  const prefix = 'data:image/png;base64,'
+  if (!value.startsWith(prefix)) return false
+  const encoded = value.slice(prefix.length)
+  const bytes = Buffer.from(encoded, 'base64')
+  return (
+    bytes.length >= 57 &&
+    bytes.toString('base64') === encoded &&
+    bytes.subarray(0, 16).toString('hex') === '89504e470d0a1a0a0000000d49484452' &&
+    bytes.readUInt32BE(16) === 128 &&
+    bytes.readUInt32BE(20) === 128 &&
+    bytes.subarray(-12).toString('hex') === '0000000049454e44ae426082'
+  )
 }
 
 /** 列表：含每个平台的账号数，按 sort_order、id 排序 */
 platformsRouter.get('/', (req, res) => {
   const rows = db
     .prepare(
-      `SELECT p.id, p.name,p.url, p.color, p.sort_order, p.created_at,
+      `SELECT p.id, p.name,p.url, p.color, p.avatar, p.sort_order, p.created_at,
               (SELECT COUNT(*) FROM accounts a WHERE a.platform_id = p.id) AS account_count
        FROM platforms p
        ORDER BY p.sort_order ASC, p.id ASC`,
     )
     .all() as PlatformRow[]
-  res.json({ platforms: rows.map((p) => ({ ...p, url: decryptNullable(p.url, req.key!) })) })
+  res.json({
+    platforms: rows.map((p) => ({
+      ...p,
+      url: decryptNullable(p.url, req.key!),
+      avatar: decryptNullable(p.avatar, req.key!),
+    })),
+  })
 })
 
 /** 新增平台：name 唯一 */
@@ -56,18 +82,31 @@ platformsRouter.post('/', (req, res) => {
     res.status(400).json({ error: '平台网址无效' })
     return
   }
+  const avatar = req.body?.avatar ?? null
+  if (!validAvatar(avatar)) {
+    res.status(400).json({ error: '头像格式无效，请重新选择图片' })
+    return
+  }
   const now = Date.now()
   const info = db
     .prepare(
-      `INSERT INTO platforms (name, color, sort_order, created_at,url)
-       VALUES (?, ?, ?, ?,?)`,
+      `INSERT INTO platforms (name, color, sort_order, created_at,url,avatar)
+       VALUES (?, ?, ?, ?,?,?)`,
     )
-    .run(name, color, maxRow.m + 1, now, encryptNullable(url, req.key!))
+    .run(
+      name,
+      color,
+      maxRow.m + 1,
+      now,
+      encryptNullable(url, req.key!),
+      encryptNullable(avatar, req.key!),
+    )
   res.json({
     platform: {
       id: info.lastInsertRowid,
       name,
       color,
+      avatar,
       sort_order: maxRow.m + 1,
       created_at: now,
       url,
@@ -76,7 +115,7 @@ platformsRouter.post('/', (req, res) => {
   })
 })
 
-/** 修改：改名 / 改色 / 调序（单条 sort_order） */
+/** 单独更新头像、名称、网址或顺序，旧版客户端仍可读写 color。 */
 platformsRouter.put('/:id', (req, res) => {
   const id = Number(req.params.id)
   const existing = db.prepare(`SELECT * FROM platforms WHERE id = ?`).get(id) as PlatformRow | undefined
@@ -96,6 +135,12 @@ platformsRouter.put('/:id', (req, res) => {
     res.status(400).json({ error: '平台网址无效' })
     return
   }
+  if (!validAvatar(req.body?.avatar)) {
+    res.status(400).json({ error: '头像格式无效，请重新选择图片' })
+    return
+  }
+  const storedAvatar =
+    req.body?.avatar === undefined ? existing.avatar : encryptNullable(req.body.avatar, req.key!)
   const storedUrl = req.body?.url === undefined ? existing.url : encryptNullable(url, req.key!)
   const sortOrder =
     req.body?.sort_order !== undefined ? Number(req.body.sort_order) : existing.sort_order
@@ -112,11 +157,12 @@ platformsRouter.put('/:id', (req, res) => {
     res.status(409).json({ error: '平台名已存在' })
     return
   }
-  db.prepare(`UPDATE platforms SET name = ?, color = ?, sort_order = ?,url=? WHERE id = ?`).run(
+  db.prepare(`UPDATE platforms SET name = ?, color = ?, sort_order = ?,url=?,avatar=? WHERE id = ?`).run(
     name,
     color,
     sortOrder,
     storedUrl,
+    storedAvatar,
     id,
   )
   res.json({ ok: true })

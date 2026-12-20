@@ -142,14 +142,14 @@ export const api = {
     request<{ ok: boolean }>('/accounts/' + id + '/favorite', { method: 'PATCH', body: { favorite } }),
   // ---- 平台 ----
   listPlatforms: () => request<{ platforms: Platform[] }>('/platforms'),
-  createPlatform: (name: string, color?: string | null, url?: string | null) =>
+  createPlatform: (name: string, avatar: string, url?: string | null) =>
     request<{ platform: Platform }>('/platforms', {
       method: 'POST',
-      body: { name, color, url },
+      body: { name, avatar, url },
     }),
   updatePlatform: (
     id: number,
-    patch: { url?: string | null; name?: string; color?: string | null; sort_order?: number },
+    patch: { url?: string | null; name?: string; avatar?: string; sort_order?: number },
   ) => request<{ ok: boolean }>(`/platforms/${id}`, { method: 'PUT', body: patch }),
   reorderPlatforms: (order: number[]) =>
     request<{ ok: boolean }>('/platforms/reorder', {

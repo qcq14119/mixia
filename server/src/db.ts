@@ -118,6 +118,10 @@ function migrate() {
       SELECT a.id, a.project_id FROM accounts a JOIN projects p ON a.project_id=p.id`)
     setMeta('schema_version', '6')
   }
+  // 保留旧版 color 列，已有平台以空头像继续使用原有图标。
+  if (!platformCols.some((c) => c.name === 'avatar'))
+    db.exec('ALTER TABLE platforms ADD COLUMN avatar TEXT')
+  if (Number(getMeta('schema_version') ?? 0) < 7) setMeta('schema_version', '7')
 }
 
 db.transaction(migrate)()
