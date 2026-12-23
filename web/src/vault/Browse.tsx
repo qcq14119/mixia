@@ -18,7 +18,7 @@ import {
   type LucideIcon,
 } from 'lucide-react'
 import { Btn, Brand, Icon, Modal, cn } from './ui'
-import { getExpiryState } from '../utils'
+import { getExpiryState, formatDate, formatExpiryCountdown } from '../utils'
 import { projectIcon, type Target } from './Directory'
 
 export const groups: [string, LucideIcon, string][] = [
@@ -75,6 +75,9 @@ export function Navigation({
 }) {
   const [fold, toggle] = useState({ project: false, platform: false })
   const [allProjects, expandProjects] = useState(false)
+  const urgent = data.projects
+    .map((p) => p.expires_at)
+    .filter((d): d is number => !!d && getExpiryState(d)?.state !== 'normal')
   const visible = allProjects
     ? data.projects
     : data.projects.filter((p, i) => i < 6 || (page === 'project' && id === p.id))
@@ -86,18 +89,40 @@ export function Navigation({
     count: number,
     pl?: Platform,
     color?: string,
+    expiresAt?: number | null,
   ) {
+    const urgency =
+      kind === 'projects' && urgent.length
+        ? urgent.some((d) => getExpiryState(d)?.state === 'soon')
+          ? 'soon'
+          : 'expired'
+        : getExpiryState(expiresAt)?.state
+    const deadline =
+      kind === 'projects' && urgent.length
+        ? urgent.length + ' 个项目即将到期或已过期'
+        : expiresAt
+          ? formatDate(expiresAt) + ' 到期 · ' + formatExpiryCountdown(expiresAt)
+          : ''
     const active = kind === page && id === n
     return (
       <button
         key={kind + n}
         className={cn('navitem', active && 'selected')}
         aria-current={active ? 'page' : undefined}
-        title={name}
+        title={deadline ? name + ' · ' + deadline : name}
         onClick={() => browse(kind, n)}
       >
         {pl ? <Brand p={pl} size={18} /> : <Icon i={I} style={{ color }} />}
         <span>{name}</span>
+        {(urgency === 'soon' || urgency === 'expired') && (
+          <span
+            className={cn('projectAlert', urgency === 'soon' ? 'wait' : 'bad')}
+            aria-label={deadline}
+            title={deadline}
+          >
+            <Icon i={CalendarClock} size={14} />
+          </span>
+        )}
         <small
           title={
             kind === 'project' ? count + ' 个服务' : kind === 'platform' ? count + ' 个账号' : undefined
@@ -134,6 +159,9 @@ export function Navigation({
             p.name,
             page === 'project' && p.id === id ? FolderOpen : projectIcon(data.projects.indexOf(p)),
             p.links.length,
+            undefined,
+            undefined,
+            p.expires_at,
           ),
         )}
       {!fold.project &&

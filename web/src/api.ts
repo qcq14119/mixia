@@ -115,7 +115,10 @@ export const api = {
   lock: () => request<{ ok: boolean }>('/lock', { method: 'POST' }),
 
   listProjects: () => request<{ projects: Project[] }>('/projects'),
-  saveProject: (id: number | null, data: { name: string; links: Website[]; revision?: string }) =>
+  saveProject: (
+    id: number | null,
+    data: { name: string; links: Website[]; expires_at: number | null; revision?: string },
+  ) =>
     request<{ id: number }>(id ? '/projects/' + id : '/projects', {
       method: id ? 'PUT' : 'POST',
       body: data,

@@ -14,6 +14,7 @@ export interface Project {
   id: number
   name: string
   revision: string
+  expires_at: number | null
   links: Service[]
 }
 export interface Platform {

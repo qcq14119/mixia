@@ -21,6 +21,7 @@ test('v5 关联升级、多项目共用账号、单项解除、重启和导入',
   db.exec(`
     UPDATE meta SET value='5' WHERE key='schema_version';
     DROP TABLE account_projects;
+    ALTER TABLE projects DROP COLUMN expires_at;
     INSERT INTO platforms (name,created_at) VALUES ('测试云',1);
     INSERT INTO projects(name) VALUES ('测试区一'), ('测试区二'), ('测试区三');
     INSERT INTO accounts(platform_id,project_id,created_at,updated_at) VALUES (1,1,1,1);
@@ -57,6 +58,24 @@ test('v5 关联升级、多项目共用账号、单项解除、重启和导入',
   const update = (action, project_id, accounts = [1], status = 200) =>
     request('/accounts/bulk-project', { ids: accounts, project_id, action }, 'POST', status)
   assert.deepEqual(await ids(), [1])
+  const currentProject=async()=> (await request('/projects')).projects[0]
+  const original=await currentProject()
+  assert.equal(original.expires_at,null)
+  const expiry=Date.UTC(2031,1,20)
+  for (const value of [0,-1,3.5,'bad',Date.UTC(10000,0,1)]) {
+    await request('/projects/1',{...original,expires_at:value},'PUT',400)
+  }
+  await request('/projects/1',{...original,expires_at:expiry},'PUT')
+  assert.equal((await currentProject()).expires_at,expiry)
+  await request('/projects/1',original,'PUT',409)
+  await request('/projects/1',{name:original.name,links:[]},'PUT')
+  assert.equal((await currentProject()).expires_at,expiry)
+  assert.equal((await request('/accounts/1')).account.expires_at,null)
+  const created=await request('/projects',{name:'新建限期项目',expires_at:expiry,links:[]})
+  const timed=(await request('/projects')).projects.find(p=>p.id===created.id)
+  assert.equal(timed.expires_at,expiry)
+  await request('/projects/'+timed.id,{...timed,expires_at:null},'PUT')
+  assert.equal((await request('/projects')).projects.find(p=>p.id===created.id).expires_at,null)
   await update('add', 2)
   await update('add', 2)
   await update('add', 3, [1, 999], 409)
@@ -81,5 +100,6 @@ test('v5 关联升级、多项目共用账号、单项解除、重启和导入',
     db.prepare('SELECT project_id FROM account_projects ORDER BY account_id').pluck().all(),
     [2, 2],
   )
+  assert.equal(db.prepare('SELECT expires_at FROM projects WHERE id=1').pluck().get(),expiry)
   assert.deepEqual(db.pragma('foreign_key_check'), [])
 })

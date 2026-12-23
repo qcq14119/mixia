@@ -121,7 +121,10 @@ function migrate() {
   // 保留旧版 color 列，已有平台以空头像继续使用原有图标。
   if (!platformCols.some((c) => c.name === 'avatar'))
     db.exec('ALTER TABLE platforms ADD COLUMN avatar TEXT')
-  if (Number(getMeta('schema_version') ?? 0) < 7) setMeta('schema_version', '7')
+  const projectCols = db.pragma('table_info(projects)') as { name: string }[]
+  if (!projectCols.some((c) => c.name === 'expires_at'))
+    db.exec('ALTER TABLE projects ADD COLUMN expires_at INTEGER')
+  if (Number(getMeta('schema_version') ?? 0) < 8) setMeta('schema_version', '8')
 }
 
 db.transaction(migrate)()

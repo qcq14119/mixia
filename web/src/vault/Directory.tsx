@@ -1,4 +1,7 @@
 import { useState } from 'react'
+import ExpiryInput from '../components/ExpiryInput'
+import { ProjectDeadline } from './ProjectExpiry'
+import { dateInputValue, dateValueToMs } from '../utils'
 import { QuickLinks } from './ProjectLinks'
 import {
   Plus,
@@ -86,11 +89,16 @@ export function DirectoryRow({
         )}
         <span className="text">
           <strong>{entry.name}</strong>
-          <small>
-            {platform
-              ? count + ' 个账号'
-              : links.length + ' 个服务' + (count ? '　·　' + count + ' 个关联账号' : '')}
-          </small>
+          {'links' in entry ? (
+            <small className="projectLine">
+              <span>
+                {links.length} 个服务{count ? '　·　' + count + ' 个关联账号' : ''}
+              </span>
+              <ProjectDeadline value={entry.expires_at} />
+            </small>
+          ) : (
+            <small>{count} 个账号</small>
+          )}
         </span>
       </button>
       {'links' in entry ? (
@@ -108,11 +116,11 @@ export function DirectoryRow({
         </div>
       )}
       <Btn
-        i={links.length ? Pencil : Plus}
-        label={'编辑' + entry.name + '网址'}
+        i={!platform || links.length ? Pencil : Plus}
+        label={platform ? '编辑' + entry.name + '网址' : '编辑项目 ' + entry.name}
         onClick={() => edit({ kind: platform ? 'platform' : 'project', entry })}
       >
-        {links.length ? null : platform ? '添加网址' : '添加服务'}
+        {platform && !links.length ? '添加网址' : null}
       </Btn>
       <Btn i={ChevronRight} label={'查看' + entry.name + (platform ? '账号' : '服务')} onClick={open} />
     </article>
@@ -131,6 +139,9 @@ export function ProjectEditor({
   const [name, rename] = useState(entry?.name || ''),
     [error, warn] = useState(''),
     [busy, wait] = useState(false)
+  const [expiry, setExpiry] = useState(() => dateInputValue(entry?.expires_at))
+  const [expiryInvalid, setExpiryInvalid] = useState(false)
+  const expiresAt = dateValueToMs(expiry)
   const [links, change] = useState<Website[]>(() =>
     entry && linksFor(entry).length ? linksFor(entry) : [{ label: '', url: '' }],
   )
@@ -154,12 +165,19 @@ export function ProjectEditor({
       .map((l) => ({ index: l.index, url: webAddress(l.url), label: l.label.trim() }))
     if (!remove) {
       if (!name.trim()) return warn('请填写项目名称')
+      if (expiry.trim() && (expiresAt ?? 0) <= 0) return setExpiryInvalid(true)
       if (data.some((l) => !l.url)) return warn('请检查网址，仅支持不含登录凭证的 HTTP 或 HTTPS 地址')
     }
     wait(true)
     try {
       if (remove && entry) await api.deleteProject(entry)
-      else await api.saveProject(entry?.id ?? null, { name, links: data, revision: entry?.revision })
+      else
+        await api.saveProject(entry?.id ?? null, {
+          name,
+          links: data,
+          expires_at: expiresAt,
+          revision: entry?.revision,
+        })
       toast.success('项目' + (remove ? '已删除' : '已保存'))
       changed(remove)
     } catch (e) {
@@ -211,6 +229,23 @@ export function ProjectEditor({
             }}
           />
         </label>
+        <div className="single projectExpiryField">
+          <label htmlFor="project-expiry">
+            到期时间 <small>留空则不限期</small>
+          </label>
+          <ExpiryInput
+            id="project-expiry"
+            value={expiry}
+            invalid={expiryInvalid}
+            onInvalid={() => setExpiryInvalid(true)}
+            onChange={(date) => {
+              setExpiry(date)
+              setExpiryInvalid(false)
+              warn('')
+            }}
+          />
+          {expiryInvalid && <span className="bad" role="alert">请输入有效日期，如 2028-06-07</span>}
+        </div>
         <div className="between">
           <h4>服务名称与地址</h4>
           <Btn

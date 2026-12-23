@@ -46,8 +46,11 @@ test('旧网址补充登录信息后，重排、重命名与过期请求不会�
   const current = async () => (await request()).projects[0]
   const before = await current()
   assert.equal(before.links.length, 2)
+  const expiry=Date.UTC(2030, 4, 8)
+  await request('/1','PUT',{...before,expires_at:expiry})
+  const renewed=await current()
   const service = { ...legacy[0], account: 'demo', note: '维护', password: secret }
-  await request('/1/services', 'PATCH', { revision: before.revision, index: 0, service })
+  await request('/1/services', 'PATCH', { revision: renewed.revision, index: 0, service })
   const edited = await current()
   assert.ok(edited.links[0].has_password && !('password' in edited.links[0]))
   assert.ok(!db.prepare('SELECT links FROM projects').get().links.includes(secret))
@@ -60,4 +63,9 @@ test('旧网址补充登录信息后，重排、重命名与过期请求不会�
   await request(path, 'GET', undefined, 401, false)
   assert.ok((await request(path)).password === secret)
   assert.ok(!after.links[0].has_password)
+  assert.equal(after.expires_at,expiry)
+  await request('/1','PUT',{...after,expires_at:null})
+  const unlimited=await current()
+  assert.equal(unlimited.expires_at,null)
+  assert.ok((await request('/1/services/1/password?revision='+unlimited.revision)).password===secret)
 })

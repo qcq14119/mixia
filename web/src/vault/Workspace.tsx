@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState, useMemo, useDeferredValue } from 'react'
 import {
+  CalendarClock,
   KeyRound,
   Link2,
   LockKeyhole,
@@ -49,6 +50,7 @@ import {
   type Page,
   type Data,
 } from './Browse'
+import { ProjectDeadline } from './ProjectExpiry'
 import { Banner } from './Banner'
 
 type Panel =
@@ -680,6 +682,20 @@ export default function Workspace({ lock }: { lock: () => void }) {
                       </button>
                       <button aria-pressed={linked} onClick={() => switchProjectTab(true)}>
                         关联平台账号 {counts.get(pr.id) ? <small>{counts.get(pr.id)}</small> : null}
+                      </button>
+                      <button
+                        className="projectTerm"
+                        title="设置项目有效期"
+                        onClick={() => edit({ kind: 'project', entry: pr })}
+                      >
+                        {pr.expires_at ? (
+                          <ProjectDeadline value={pr.expires_at} />
+                        ) : (
+                          <>
+                            <Icon i={CalendarClock} size={15} />
+                            设置有效期
+                          </>
+                        )}
                       </button>
                     </div>
                   )}

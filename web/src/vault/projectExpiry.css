@@ -1,0 +1,72 @@
+.vault .projectExpiryField input[type='date'] {
+  width: 5rem;
+  padding: 0;
+  color: transparent;
+  color-scheme: inherit;
+}
+.vault .projectExpiryField input[aria-invalid='true'] {
+  border-color: var(--neg);
+}
+.vault .projectDeadline {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  font-size: 0.89em;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.vault .projectDeadline time {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.vault .projectDeadline span {
+  font-weight: 550;
+}
+.vault .directoryRow .text .projectLine {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  margin-top: 4px;
+}
+.vault .projectLine .projectDeadline {
+  font-size: 1em;
+}
+.vault .projectDeadline time::after {
+  content: ' ·';
+}
+.vault .directoryRow .text:has(.projectDeadline) {
+  padding-block: 10px;
+}
+.vault .serviceTabs {
+  align-items: center;
+  flex-wrap: wrap;
+  row-gap: 0;
+}
+.vault .serviceTabs button.projectTerm {
+  margin-left: auto;
+  border-bottom: 0;
+  gap: 6px;
+}
+.vault .projectTerm:hover .projectDeadline,
+.vault .projectTerm:hover {
+  color: var(--link);
+}
+.vault .projectTerm .projectDeadline {
+  font-size: 0.96em;
+}
+.vault .navitem .projectAlert {
+  display: inline-flex;
+  align-items: center;
+}
+@container (max-width:600px) {
+  .vault .serviceTabs button.projectTerm {
+    order: -1;
+    flex: 1 0 100%;
+    justify-content: flex-start;
+    padding: 4px 2px;
+  }
+  .vault .directoryRow .projectDeadline time {
+    display: none;
+  }
+}

@@ -31,6 +31,7 @@ interface ProjectRow {
   id: number
   name: string
   links: string | null
+  expires_at: number | null
 }
 interface Service {
   label: string
@@ -45,12 +46,14 @@ function readServices(row: ProjectRow, key: Buffer): Service[] {
   return JSON.parse(decryptNullable(row.links, key) || '[]')
 }
 function findProject(id: number) {
-  return db.prepare('SELECT id,name,links FROM projects WHERE id=?').get(id) as ProjectRow | undefined
+  return db.prepare('SELECT id,name,links,expires_at FROM projects WHERE id=?').get(id) as
+    | ProjectRow
+    | undefined
 }
 // 下标只对这一版列表有效，阻止旧窗口把密码写到排序已经变化的服务。
 function revision(row: ProjectRow) {
   return createHash('sha256')
-    .update(JSON.stringify([row.id, row.name, row.links]))
+    .update(JSON.stringify([row.id, row.name, row.links, row.expires_at]))
     .digest('hex')
 }
 function hasDetails(s: Service) {
@@ -66,12 +69,15 @@ function address(raw: unknown) {
 }
 const conflict = '项目已在其他窗口更新，请刷新后重试'
 projectsRouter.get('/', (req, res) => {
-  const rows = db.prepare('SELECT id,name,links FROM projects ORDER BY id').all() as ProjectRow[]
+  const rows = db
+    .prepare('SELECT id,name,links,expires_at FROM projects ORDER BY id')
+    .all() as ProjectRow[]
   res.json({
     projects: rows.map((row) => ({
       id: row.id,
       name: row.name,
       revision: revision(row),
+      expires_at: row.expires_at,
       links: readServices(row, req.key!).map(
         ({ label, url, account, password, note, kind, location }, index) => ({
           label,
@@ -185,6 +191,15 @@ const write: import('express').RequestHandler = (req, res) => {
     res.status(409).json({ error: '项目名称已存在' })
     return
   }
+  // Older clients may update the project without sending a deadline. Only explicit null clears it.
+  const expiresAt = req.body.expires_at === undefined ? (row?.expires_at ?? null) : req.body.expires_at
+  if (
+    expiresAt !== null &&
+    (!Number.isSafeInteger(expiresAt) || expiresAt <= 0 || expiresAt >= Date.UTC(10000, 0, 1))
+  ) {
+    res.status(400).json({ error: '项目到期日期无效' })
+    return
+  }
   const previous = row ? readServices(row, req.key!) : []
   if (
     row &&
@@ -218,10 +233,17 @@ const write: import('express').RequestHandler = (req, res) => {
   }
   const encrypted = encryptNullable(JSON.stringify(entries), req.key!)
   if (!row) {
-    const created = db.prepare('INSERT INTO projects(name,links) VALUES(?,?)').run(name, encrypted)
+    const created = db
+      .prepare('INSERT INTO projects(name,links,expires_at) VALUES(?,?,?)')
+      .run(name, encrypted, expiresAt)
     res.json({ id: created.lastInsertRowid })
   } else {
-    db.prepare('UPDATE projects SET name=?,links=? WHERE id=?').run(name, encrypted, row.id)
+    db.prepare('UPDATE projects SET name=?,links=?,expires_at=? WHERE id=?').run(
+      name,
+      encrypted,
+      expiresAt,
+      row.id,
+    )
     res.json({ id: row.id })
   }
 }

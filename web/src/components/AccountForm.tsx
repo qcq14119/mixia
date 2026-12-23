@@ -3,6 +3,7 @@ import { api } from '../api'
 import type { Account, AccountInput, Platform, Project } from '../types'
 import { useToast } from '../Toast'
 import { dateInputValue, dateValueToMs, normalizeDateInput } from '../utils'
+import ExpiryInput from './ExpiryInput'
 import SourcePicker from './SourcePicker'
 import StatusPicker from './StatusPicker'
 
@@ -87,7 +88,6 @@ export default function AccountForm({
   // TOTP 试算预览
   const [totpPreview, setTotpPreview] = useState<string | null>(null)
   const firstInputRef = useRef<HTMLSelectElement>(null)
-  const expiryPickerRef = useRef<HTMLInputElement>(null)
 
   useEffect(() => {
     setForm(toForm(account, defaultPlatformId))
@@ -118,38 +118,6 @@ export default function AccountForm({
 
   function set<K extends keyof FormState>(key: K, value: FormState[K]) {
     setForm((f) => ({ ...f, [key]: value }))
-  }
-
-  function normalizeExpiryInput(): boolean {
-    const raw = form.expires_at.trim()
-    if (!raw) {
-      set('expires_at', '')
-      setExpiryError(null)
-      return true
-    }
-
-    const normalized = normalizeDateInput(raw)
-    if (normalized === null) {
-      setExpiryError('请输入有效日期，如 2026-06-07')
-      return false
-    }
-
-    set('expires_at', normalized)
-    setExpiryError(null)
-    return true
-  }
-
-  function openExpiryPicker() {
-    const picker = expiryPickerRef.current
-    if (!picker) return
-    const pickerWithShowPicker = picker as HTMLInputElement & {
-      showPicker?: () => void
-    }
-    if (pickerWithShowPicker.showPicker) {
-      pickerWithShowPicker.showPicker()
-    } else {
-      picker.focus()
-    }
   }
 
   async function submit(e: React.FormEvent) {
@@ -219,7 +187,6 @@ export default function AccountForm({
   const inputCls =
     'w-full rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-slate-900'
   const labelCls = 'mb-1 block text-sm font-medium text-slate-700'
-  const expiryPickerValue = normalizeDateInput(form.expires_at) ?? ''
 
   return (
     <div className="fixed inset-0 z-50 flex justify-end bg-black/25">
@@ -445,35 +412,17 @@ export default function AccountForm({
           </div>
 
           {/* 到期时间 */}
-          <label className={labelCls}>到期时间</label>
-          <div className="mb-1 flex gap-2">
-            <input
-              type="text"
+          <label className={labelCls} htmlFor="account-expiry">到期时间</label>
+          <div className="mb-1">
+            <ExpiryInput
+              id="account-expiry"
               value={form.expires_at}
-              onChange={(e) => {
-                set('expires_at', e.target.value)
+              invalid={!!expiryError}
+              onInvalid={() => setExpiryError('请输入有效日期，如 2026-06-07')}
+              onChange={(date) => {
+                set('expires_at', date)
                 setExpiryError(null)
               }}
-              onBlur={normalizeExpiryInput}
-              placeholder="YYYY-MM-DD"
-              inputMode="numeric"
-              aria-invalid={!!expiryError}
-              className={`min-w-0 flex-1 ${inputCls} h-10 py-0 ${
-                expiryError ? 'border-rose-400 focus:border-rose-500' : ''
-              }`}
-            />
-            <input
-              ref={expiryPickerRef}
-              type="date"
-              value={expiryPickerValue}
-              onChange={(e) => {
-                set('expires_at', e.target.value)
-                setExpiryError(null)
-              }}
-              onClick={openExpiryPicker}
-              className="relative h-10 w-20 shrink-0 cursor-pointer appearance-none rounded-lg border border-slate-300 bg-white px-0 py-0 text-transparent outline-none focus:border-slate-900 [color-scheme:light] [&::-webkit-calendar-picker-indicator]:absolute [&::-webkit-calendar-picker-indicator]:left-1/2 [&::-webkit-calendar-picker-indicator]:top-1/2 [&::-webkit-calendar-picker-indicator]:h-5 [&::-webkit-calendar-picker-indicator]:w-5 [&::-webkit-calendar-picker-indicator]:-translate-x-1/2 [&::-webkit-calendar-picker-indicator]:-translate-y-1/2 [&::-webkit-calendar-picker-indicator]:cursor-pointer [&::-webkit-calendar-picker-indicator]:opacity-100 [&::-webkit-datetime-edit]:opacity-0"
-              aria-label="选择到期时间"
-              title="点击选择日期"
             />
           </div>
           {expiryError && <p className="mb-1 text-xs text-rose-500">{expiryError}</p>}
