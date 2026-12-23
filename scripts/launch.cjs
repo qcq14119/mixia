@@ -54,19 +54,33 @@ for (const dir of ['server', 'web']) {
 }
 process.env.NODE_ENV = 'production'
 process.env.HOST = '127.0.0.1'
-const url = 'http://localhost:' + (process.env.PORT || 7330)
-console.log('[密匣] ' + url + '  保留此窗口，按 Ctrl+C 停止。')
-const { server } = require('../server/dist/index.js')
-if (
-  process.platform === 'win32' &&
-  process.argv.includes('--open') &&
-  /^http:\/\/localhost:\d+$/.test(url)
-) {
-  server.once('listening', () =>
-    spawn('rundll32.exe', ['url.dll,FileProtocolHandler', url], {
-      windowsHide: true,
-      detached: true,
-      stdio: 'ignore',
-    }).unref(),
-  )
+function start() {
+  const url = 'http://localhost:' + (process.env.PORT || 7330)
+  console.log('[密匣] ' + url + '  保留此窗口，按 Ctrl+C 停止。')
+  const { server } = require('../server/dist/index.js')
+  if (
+    process.platform === 'win32' &&
+    process.argv.includes('--open') &&
+    /^http:\/\/localhost:\d+$/.test(url)
+  ) {
+    server.once('listening', () =>
+      spawn('rundll32.exe', ['url.dll,FileProtocolHandler', url], {
+        windowsHide: true,
+        detached: true,
+        stdio: 'ignore',
+      }).unref(),
+    )
+  }
+}
+
+if (process.platform !== 'win32') start()
+else {
+  try {
+    require('./windows/vault.cjs').launchWindows(start)
+  } catch (err) {
+    console.error(err.message === 'conflict'
+      ? '[密匣] 发现两份账号库，未合并。请先按 README 选择要共用的库。'
+      : '[密匣] 无法打开共享库。请检查原磁盘与目录，或按 README 重新指定位置。')
+    process.exitCode = 1
+  }
 }

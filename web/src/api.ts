@@ -12,10 +12,11 @@ import type {
   TotpResult,
 } from './types'
 
-// token 存内存 + sessionStorage（刷新页面不丢，关浏览器即失效）
+// Desktop keeps unlock state in memory only. Browser tabs retain it across reloads.
+export const desktop = '__mixiaDesktop' in window
 const TOKEN_KEY = 'am_token'
 
-let token: string | null = sessionStorage.getItem(TOKEN_KEY)
+let token: string | null = desktop ? null : sessionStorage.getItem(TOKEN_KEY)
 
 export function getToken(): string | null {
   return token
@@ -23,6 +24,7 @@ export function getToken(): string | null {
 
 export function setToken(t: string | null) {
   token = t
+  if (desktop) return
   if (t) sessionStorage.setItem(TOKEN_KEY, t)
   else sessionStorage.removeItem(TOKEN_KEY)
 }

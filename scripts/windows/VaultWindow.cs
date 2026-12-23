@@ -1,0 +1,151 @@
+using System;
+using System.Diagnostics;
+using System.Drawing;
+using System.IO;
+using System.Windows.Forms;
+using Microsoft.Web.WebView2.Core;
+using Microsoft.Web.WebView2.WinForms;
+
+// Created after the launcher has extracted and loaded the pinned WebView2 assemblies.
+internal sealed class VaultWindow : Form {
+    private readonly string url, home;
+    private readonly WebView2 browser = new WebView2();
+    private readonly Action fallback, openData;
+    private readonly Label status = new Label {
+        Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleCenter,
+        Text = "正在打开密匣…", ForeColor = Color.DimGray
+    };
+    private bool maximized;
+    private static bool configured;
+
+    internal VaultWindow(string address, string folder, string runtime, Icon logo, Action unavailable, Action openDataDirectory) {
+        if (!configured) {
+            CoreWebView2Environment.SetLoaderDllFolderPath(runtime);
+            configured = true;
+        }
+        url = address;
+        home = folder;
+        fallback = unavailable;
+        openData = openDataDirectory;
+        Icon = logo;
+        Text = "密匣";
+        BackColor = Color.FromArgb(245, 246, 249);
+        var area = Screen.PrimaryScreen.WorkingArea;
+        float scale;
+        using (Graphics g = Graphics.FromHwnd(IntPtr.Zero)) scale = g.DpiX / 96f;
+        MinimumSize = new Size((int)(400 * scale), (int)(420 * scale));
+        StartPosition = FormStartPosition.CenterScreen;
+        Size = new Size(Math.Min((int)(1340 * scale), area.Width * 95 / 100),
+            Math.Min((int)(880 * scale), area.Height * 94 / 100));
+        RestorePosition();
+        browser.Dock = DockStyle.Fill;
+        Controls.Add(browser);
+        Controls.Add(status);
+        Shown += Initialize;
+    }
+
+    private async void Initialize(object sender, EventArgs args) {
+        try {
+            var environment = await CoreWebView2Environment.CreateAsync(null, Path.Combine(home, "WebView"));
+            if (IsDisposed) return;
+            await browser.EnsureCoreWebView2Async(environment);
+            if (IsDisposed) return;
+            var core = browser.CoreWebView2;
+            core.Settings.AreHostObjectsAllowed = false;
+            core.Settings.IsWebMessageEnabled = false;
+            core.Settings.IsPasswordAutosaveEnabled = false;
+            core.Settings.IsGeneralAutofillEnabled = false;
+            core.Settings.AreDevToolsEnabled = false;
+            core.Settings.IsStatusBarEnabled = false;
+            core.Settings.AreBrowserAcceleratorKeysEnabled = false;
+            core.Settings.IsSwipeNavigationEnabled = false;
+            core.Settings.AreDefaultContextMenusEnabled = false;
+            core.NavigationStarting += delegate(object s, CoreWebView2NavigationStartingEventArgs e) {
+                if (e.Uri != url) e.Cancel = true;
+            };
+            core.FrameNavigationStarting += delegate(object s, CoreWebView2NavigationStartingEventArgs e) {
+                e.Cancel = true;
+            };
+            core.LaunchingExternalUriScheme += delegate(object s, CoreWebView2LaunchingExternalUriSchemeEventArgs e) {
+                e.Cancel = true;
+            };
+            core.NewWindowRequested += delegate(object s, CoreWebView2NewWindowRequestedEventArgs e) {
+                e.Handled = true;
+                if (!e.IsUserInitiated || core.Source != url) return;
+                // Only the host knows the active database path. Never accept a path from the page.
+                if (e.Uri == url + "#open-data-directory") {
+                    openData();
+                    return;
+                }
+                Uri target;
+                if (!Uri.TryCreate(e.Uri, UriKind.Absolute, out target) ||
+                    (target.Scheme != "https" && target.Scheme != "http") || target.UserInfo != "") return;
+                try { Process.Start(new ProcessStartInfo(target.AbsoluteUri) { UseShellExecute = true }); }
+                catch { MessageBox.Show(this, "无法调用默认浏览器，请检查系统设置。", Text); }
+            };
+            core.PermissionRequested += delegate(object s, CoreWebView2PermissionRequestedEventArgs e) {
+                e.State = CoreWebView2PermissionState.Deny;
+            };
+            core.NavigationCompleted += delegate(object s, CoreWebView2NavigationCompletedEventArgs e) {
+                if (IsDisposed) return;
+                if (e.IsSuccess) { status.Hide(); browser.Focus(); }
+                else if (e.WebErrorStatus != CoreWebView2WebErrorStatus.OperationCanceled)
+                    status.Text = "无法加载本地页面，请从托盘退出后重新打开。";
+            };
+            await core.AddScriptToExecuteOnDocumentCreatedAsync("Object.defineProperty(window,'__mixiaDesktop',{value:true})");
+            if (!IsDisposed) core.Navigate(url);
+        } catch {
+            if (!IsDisposed) BeginInvoke(fallback);
+        }
+    }
+
+    internal void ResetSession() {
+        if (browser.CoreWebView2 == null) return;
+        status.Show();
+        status.BringToFront();
+        browser.CoreWebView2.Reload();
+    }
+
+    internal void Present() {
+        if (!Visible) Show();
+        if (WindowState == FormWindowState.Minimized || maximized)
+            WindowState = maximized ? FormWindowState.Maximized : FormWindowState.Normal;
+        maximized = false;
+        Activate();
+        browser.Focus();
+    }
+
+    // Intercept before WebView2's FormClosing handler tears down the controller.
+    protected override void WndProc(ref Message message) {
+        if (message.Msg == 0x0010 && !Disposing) { // WM_CLOSE
+            SavePosition();
+            Hide();
+            return;
+        }
+        base.WndProc(ref message);
+    }
+
+    private string PositionFile { get { return Path.Combine(home, "window.txt"); } }
+    private void RestorePosition() {
+        try {
+            if (!File.Exists(PositionFile)) return;
+            var p = Array.ConvertAll(File.ReadAllLines(PositionFile), Int32.Parse);
+            if (p.Length != 5 || p[2] < 400 || p[3] < 420) return;
+            var bounds = new Rectangle(p[0], p[1], p[2], p[3]);
+            var area = Screen.FromRectangle(bounds).WorkingArea;
+            if (!area.IntersectsWith(new Rectangle(bounds.X, bounds.Y, 150, 25))) return;
+            StartPosition = FormStartPosition.Manual;
+            Bounds = new Rectangle(Math.Max(area.Left, bounds.Left), Math.Max(area.Top, bounds.Top),
+                Math.Min(area.Width, bounds.Width), Math.Min(area.Height, bounds.Height));
+            maximized = p[4] == 1;
+        } catch { /* Nonessential preference. */ }
+    }
+
+    internal void SavePosition() {
+        var b = WindowState == FormWindowState.Normal ? Bounds : RestoreBounds;
+        try {
+            File.WriteAllLines(PositionFile, new string[] { b.X.ToString(), b.Y.ToString(),
+                b.Width.ToString(), b.Height.ToString(), WindowState == FormWindowState.Maximized ? "1" : "0" });
+        } catch { /* Nonessential preference. */ }
+    }
+}

@@ -25,7 +25,7 @@ import {
   ChevronDown,
   type LucideIcon,
 } from 'lucide-react'
-import { api } from '../api'
+import { api, desktop } from '../api'
 import { useToast } from '../Toast'
 import { ProjectAccounts } from './ProjectAccounts'
 import { ServiceList, ServicePanel } from './Services'
@@ -793,6 +793,17 @@ export default function Workspace({ lock }: { lock: () => void }) {
                 <Btn i={Settings2} onClick={() => open('manager')}>
                   管理平台
                 </Btn>
+                {desktop && (
+                  <Btn
+                    i={FolderOpen}
+                    onClick={() => {
+                      window.open('/#open-data-directory', '_blank', 'noopener,noreferrer')
+                      close()
+                    }}
+                  >
+                    打开数据目录
+                  </Btn>
+                )}
                 <Btn
                   i={RefreshCw}
                   onClick={() => {

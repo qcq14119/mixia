@@ -29,9 +29,27 @@ try {
     }
 } finally { $archive.Dispose() }
 
+# WebView2 uses the system Evergreen runtime. Bundle the SDK loader and managed bindings.
+$sdk = 'microsoft.web.webview2.1.0.3650.58.nupkg'
+$package = Join-Path $release $sdk
+if (!(Test-Path -LiteralPath $package)) {
+    Invoke-WebRequest -UseBasicParsing -Uri "https://api.nuget.org/v3-flatcontainer/microsoft.web.webview2/1.0.3650.58/$sdk" -OutFile $package
+}
+if ((Get-FileHash -LiteralPath $package -Algorithm SHA256).Hash -ne '911A472128C82AC8BAA0C486C23342CC9DD6E7DC50D754E676726642CA065C60') {
+    throw 'WebView2 SDK checksum mismatch'
+}
+$archive = [IO.Compression.ZipFile]::OpenRead($package)
+try {
+    foreach ($file in 'lib/net462/Microsoft.Web.WebView2.Core.dll','lib/net462/Microsoft.Web.WebView2.WinForms.dll','runtimes/win-x64/native/WebView2Loader.dll','LICENSE.txt','NOTICE.txt') {
+        $name = Split-Path -Leaf $file
+        if ($name.EndsWith('.txt')) { $name = 'WebView2-' + $name }
+        [IO.Compression.ZipFileExtensions]::ExtractToFile($archive.GetEntry($file), (Join-Path $payload $name))
+    }
+} finally { $archive.Dispose() }
+
 # Restrict build inputs to committed source files. Never package data, exports, or local dependencies.
 $source = Join-Path $work 'src.zip'
-git archive --format=zip "--output=$source" HEAD -- server/src server/tests server/package.json server/package-lock.json server/tsconfig.json web/src web/index.html web/package.json web/package-lock.json web/tsconfig.json web/postcss.config.js web/tailwind.config.js web/vite.config.ts ico/dt.ico
+git archive --format=zip "--output=$source" HEAD -- scripts/windows/vault.cjs server/src server/tests server/package.json server/package-lock.json server/tsconfig.json web/src web/index.html web/package.json web/package-lock.json web/tsconfig.json web/postcss.config.js web/tailwind.config.js web/vite.config.ts ico/dt.ico
 if ($LASTEXITCODE) { throw 'git archive failed' }
 [IO.Compression.ZipFile]::ExtractToDirectory($source, $work)
 Push-Location -LiteralPath $work
@@ -46,13 +64,14 @@ try {
     if ($LASTEXITCODE) { throw 'Tests failed' }
     node "$PSScriptRoot\collect.cjs"
     if ($LASTEXITCODE) { throw 'Payload assembly failed' }
-    Copy-Item -LiteralPath "$PSScriptRoot\desktop.cjs" -Destination $payload
+    Copy-Item -LiteralPath "$PSScriptRoot\desktop.cjs","$PSScriptRoot\vault.cjs" -Destination $payload
     $zip = Join-Path $work 'mixia.zip'
     [IO.Compression.ZipFile]::CreateFromDirectory($payload, $zip, [IO.Compression.CompressionLevel]::Optimal, $false)
     $id = (Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash.Substring(0,24)
     ('internal static class Payload { internal const string Id = "' + $id + '"; }') | Set-Content -Encoding Ascii Payload.cs
     $exe = Join-Path $release 'Mixia-Windows-x64.exe'
-    & $compiler /nologo /target:winexe /platform:x64 /codepage:65001 /optimize+ /debug- /win32icon:ico\dt.ico /resource:mixia.zip,mixia.zip /r:System.Drawing.dll /r:System.Windows.Forms.dll /r:System.IO.Compression.dll /r:System.IO.Compression.FileSystem.dll "/out:$exe" "$PSScriptRoot\Mixia.cs" Payload.cs
+    & "$PSScriptRoot\pack-icon.ps1" -Source (Join-Path $work 'ico\dt.ico') -Output (Join-Path $work 'desktop.ico')
+    & $compiler /nologo /target:winexe /platform:x64 /codepage:65001 /optimize+ /debug- /win32icon:desktop.ico "/win32manifest:$PSScriptRoot\app.manifest" /r:payload\Microsoft.Web.WebView2.Core.dll /r:payload\Microsoft.Web.WebView2.WinForms.dll /resource:mixia.zip,mixia.zip /r:System.Drawing.dll /r:System.Windows.Forms.dll /r:System.IO.Compression.dll /r:System.IO.Compression.FileSystem.dll "/out:$exe" "$PSScriptRoot\Mixia.cs" "$PSScriptRoot\VaultWindow.cs" Payload.cs
     if ($LASTEXITCODE) { throw 'Launcher compilation failed' }
     $digest = (Get-FileHash -LiteralPath $exe -Algorithm SHA256).Hash.ToLowerInvariant()
     ($digest + '  ' + (Split-Path -Leaf $exe)) | Set-Content -Encoding Ascii ($exe + '.sha256')

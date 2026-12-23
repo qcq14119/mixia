@@ -1,27 +1,52 @@
-// Windows tray host owns stdin. Closing that pipe also stops the local service.
-const { server } = require('./server/dist/index.js')
-const { db } = require('./server/dist/db.js')
-const { clearSession } = require('./server/dist/session.js')
-let closing = false
-function shutdown() {
-  if (closing) return
-  closing = true
-  clearSession()
-  server.close(() => {
-    db.close()
-    process.exit(0)
-  })
-  server.closeAllConnections()
-}
+// A private pipe to the parent process controls the desktop session.
+const { claimVault } = require('./vault.cjs')
+const readline = require('node:readline')
 
-server.once('error', err => {
-  if (err.code !== 'EADDRINUSE') throw err
-  // Never send the browser to another application already using our port.
-  server.listen(0, '127.0.0.1')
+claimVault(process.env.DB_PATH, run, () => {
+  process.stdout.write('MIXIA_BUSY\n', () => process.exit(1))
 })
-server.once('listening', () => {
-  process.stdout.write('MIXIA_READY ' + server.address().port + '\n')
-})
-process.stdin.on('end', shutdown)
-process.stdin.on('error', shutdown)
-process.stdin.resume()
+
+function run() {
+  const { server } = require('./server/dist/index.js')
+  const { db } = require('./server/dist/db.js')
+  const { clearSession, isUnlocked, configureTimeout } = require('./server/dist/session.js')
+  let closing = false
+  let active = false
+  function shutdown() {
+    if (closing) return
+    closing = true
+    clearSession()
+    server.close(() => {
+      db.close()
+      process.exit(0)
+    })
+    server.closeAllConnections()
+  }
+
+  function sync() {
+    const unlocked = isUnlocked()
+    if (active && !unlocked) process.stdout.write('MIXIA_LOCKED\n')
+    active = unlocked
+  }
+
+  server.once('error', err => {
+    if (err.code !== 'EADDRINUSE') throw err
+    server.listen(0, '127.0.0.1')
+  })
+  server.once('listening', () => {
+    process.stdout.write('MIXIA_READY ' + server.address().port + '\n')
+  })
+  const input = readline.createInterface({ input: process.stdin, terminal: false })
+  input.on('line', line => {
+    if (line === 'lock') clearSession()
+    if (/^timeout (5|15|30|60|120)$/.test(line)) {
+      process.env.LOCK_TIMEOUT_MIN = line.slice(8)
+      configureTimeout()
+    }
+    sync()
+    if (line === 'show') process.stdout.write(active ? 'MIXIA_SHOW\n' : 'MIXIA_SHOW_LOCKED\n')
+  })
+  setInterval(sync, 1000).unref()
+  input.on('close', shutdown)
+  process.stdin.on('error', shutdown)
+}

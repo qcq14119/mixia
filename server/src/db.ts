@@ -15,7 +15,7 @@ function ensureDir(filePath: string) {
 
 ensureDir(DB_PATH)
 
-export const db = new Database(DB_PATH)
+export const db = new Database(DB_PATH, { fileMustExist: process.env.MIXIA_EXISTING_DB === '1' })
 db.pragma('journal_mode = WAL')
 db.pragma('foreign_keys = ON')
 

@@ -6,17 +6,25 @@
 
 ## 快速开始
 
-### Windows 免安装版
+### Windows 桌面版
 
 **[下载密匣 Windows x64 单文件版](https://github.com/qcq14119/mixia/releases/latest/download/Mixia-Windows-x64.exe)** · [版本说明与校验文件](https://github.com/qcq14119/mixia/releases/latest)
 
 适用于 Windows 10 / 11 x64（使用系统自带的 .NET Framework 4.7.2 或更高版本）。只下载 EXE 即可，无需安装 Node.js、npm 或数据库，也无需管理员权限。
 
-1. 双击 EXE。首次启动会在当前用户目录准备运行文件，然后用默认浏览器打开密匣。设置至少 12 位的独立主密码并妥善保管。
-2. 关闭浏览器标签后，密匣仍在系统托盘运行。单击柴犬图标或再次双击 EXE 可重新打开页面。右键托盘图标可打开数据目录或选择「锁定并退出」。
-3. 备份时先锁定并退出，再复制整个 `%LOCALAPPDATA%\Mixia\data` 目录到安全位置。升级时退出旧版，下载并双击新版即可沿用原库。不同电脑和 Windows 用户之间不会自动同步。
+1. 双击新版 EXE 在独立窗口中使用。内置界面使用 [Microsoft Edge WebView2 运行时](https://developer.microsoft.com/microsoft-edge/webview2/)，若系统缺少运行时，可临时改用浏览器。新库首次使用需设置至少 12 位的主密码，旧库沿用原密码。
+2. 最小化保留任务栏图标，点 × 隐藏到托盘。单击托盘或再开一次 EXE 唤回窗口。未锁定时保留页面。平台和服务链接在默认浏览器打开。没有开机自启。
+3. 在托盘右键菜单选择「立即锁定」「自动锁定」或「退出」。默认无操作 30 分钟自动锁定，可调为 5、15、30、60 或 120 分钟。系统锁屏、挂起时也会锁定。退出时会关闭本地服务。
+4. 升级或备份前，在桌面版解锁后点击「更多操作」→「打开数据目录」确认位置，再从托盘选择「退出」并备份整个目录。请勿分享已使用的项目目录、账号库或导出包。
 
-**从源码版迁移**　EXE 默认使用独立的本地库。先停止两个版本并分别备份，再将源码版的 `data` 整个目录复制到 `%LOCALAPPDATA%\Mixia\` 下，目标应为空且不能与其他库混合。旧库沿用原主密码。封面和主题由浏览器按访问地址保存，可能需要重新设置。请勿将自己的数据目录或导出包发给朋友。
+#### Windows 版共用账号库
+
+同一个 Windows 用户的桌面 EXE 和新版「启动.bat」可轮流访问同一个 SQLite 文件。切换前先在托盘选择「退出」或在 BAT 窗口按 Ctrl+C。只关闭浏览器或点窗口 × 不会停止后台。解锁状态不会跨进程传递。主题、封面和折叠偏好由各自的浏览器环境保存。
+
+- **原来用 BAT**。先用新版 BAT 启动一次，再关闭其启动窗口，随后打开新版 EXE。如果只存在项目内的 `data/accounts.db`，BAT 会把它的绝对路径记录在 `%LOCALAPPDATA%\Mixia\vault-path.txt`，数据库留在原处。移动项目前请备份。路径失效时不会自动另建新库。
+- **新安装或原来只用 EXE**。没有项目旧库、也没有指定共享位置时，默认使用 `%LOCALAPPDATA%\Mixia\data\accounts.db`。
+- **原来两边各有一份库**。首次运行新版 BAT 时如遇冲突会停止。请关闭两个程序并分别备份，在目标项目根目录运行 `node scripts/windows/vault.cjs project` 选择项目库，或运行 `node scripts/windows/vault.cjs desktop` 选择原 EXE 库。仅记录已有库的位置，不会移动、合并或覆盖数据库。移动项目后可用同一命令重新指定路径。
+- 共享机制限新版 Windows 桌面版与本机启动器。显式设置 `DB_PATH` 的源码启动器优先使用自定义路径。开发模式、直接运行 `npm start`、Linux 和 Docker 不使用 Windows 共享配置，不会跨设备同步。请勿用多个进程同时写同一库。
 
 EXE 只监听本机回环地址，默认端口为 17331。端口被占用时自动选用其他空闲端口，请从托盘打开。程序文件解包到 `%LOCALAPPDATA%\Mixia\runtime`。删除 EXE 不会删除本地库。
 
@@ -140,14 +148,14 @@ npm test
 |---|---|---|
 | `PORT` | 原生正式服务端口 | 7330 |
 | `HOST` | npm start 监听地址，本地启动器固定为回环地址 | 127.0.0.1 |
-| `DB_PATH` | 数据库路径，建议传绝对路径 | 项目根目录下 data/accounts.db |
+| `DB_PATH` | 数据库路径，建议传绝对路径 | 项目根目录下 data/accounts.db，Windows 本机启动器见共用账号库说明 |
 | `PUBLIC_ORIGIN` | 额外允许的 HTTPS 站点 | 空 |
 | `LOCK_TIMEOUT_MIN` | 自动锁定分钟数 | 30 |
 | `MIXIA_PORT` | Compose 宿主机本地端口 | 7330 |
 
 ### 构建 Windows 发行文件
 
-在 Windows x64 上使用 Git、Node.js 24 x64、Windows PowerShell 5.1 和 .NET Framework 自带的 C# 编译器。先提交应用源码，再在仓库根目录运行 `npm run package:win`。构建器从 Git HEAD 提取前后端源码，使用当前工作区的 `scripts/windows`，在独立目录中安装锁定依赖、构建并运行测试。运行时来自 [Node.js 官方 v24.24.0 发行目录](https://nodejs.org/dist/v24.24.0/)，下载后核对固定 SHA-256。输出在 `release/`，只分发 EXE 和对应的校验文件。
+在 Windows x64 上使用 Git、Node.js 24 x64、Windows PowerShell 5.1 和 .NET Framework 自带的 C# 编译器。先提交应用源码，再在仓库根目录运行 `npm run package:win`。构建器从 Git HEAD 提取前后端源码，使用当前工作区的 `scripts/windows`，在独立目录中安装锁定依赖、构建并运行测试。运行时来自 [Node.js 官方 v24.24.0 发行目录](https://nodejs.org/dist/v24.24.0/)，下载后核对固定 SHA-256。Windows 构建同时校验微软 WebView2 SDK 1.0.3650.58，并打包其运行库加载器、托管组件及许可文件。输出在 `release/`，只分发 EXE 和对应的校验文件。
 
 ## API 速览
 
@@ -242,7 +250,7 @@ SQLite v8 使用 account_projects 记录账号与项目的多对多关系。proj
 
 ## 数据备份
 
-平台账号、项目、服务及其独立账密都在 SQLite 数据库中。本机启动时先关闭应用，再将整个 `data` 目录（含可能的 WAL 文件）复制到仓库外的安全位置。若设置了 DB_PATH，以实际路径为准。恢复前关闭应用，保留当前库副本并整套恢复备份，避免混用不同时刻的附属文件。
+平台账号、项目、服务及其独立账密都在 SQLite 数据库中。Windows 请先确认「打开数据目录」指向的位置。先停止应用，再将实际使用的整个 `data` 目录（含可能的 WAL 文件）复制到仓库外的安全位置。若设置了 DB_PATH，以实际路径为准。恢复前关闭应用，保留当前库副本并整套恢复备份，避免混用不同时刻的附属文件。
 
 在 Linux 服务器上用 Docker Compose 备份时，在项目目录执行以下命令。每次写入用户目录下的新文件夹。
 
