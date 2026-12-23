@@ -217,10 +217,6 @@
   transform-origin: top center;
   translate: -50% 0;
 }
-.vault .cropPreview .btn.coverButton {
-  border-radius: var(--rad);
-  justify-content: center;
-}
 .vault .cropHint .pickAgain {
   border: var(--hair);
   color: var(--link);

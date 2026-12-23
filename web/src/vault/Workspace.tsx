@@ -18,6 +18,7 @@ import {
   Trash2,
   Download,
   Upload,
+  ImagePlus,
   Sun,
   Moon,
   RefreshCw,
@@ -58,6 +59,7 @@ type Panel =
   | 'service'
   | 'nav'
   | 'menu'
+  | 'cover'
   | 'manager'
   | 'filter'
   | 'address'
@@ -667,7 +669,14 @@ export default function Workspace({ lock }: { lock: () => void }) {
               )}
               <div className="scroll folioScroll" ref={scroll}>
                 <div className="paper">
-                  <Banner title={title} category={category} summary={summary} />
+                  <Banner
+                    title={title}
+                    category={category}
+                    summary={summary}
+                    editing={panel === 'cover'}
+                    onEdit={() => open('cover')}
+                    close={close}
+                  />
                   {pr && (
                     <div className="serviceTabs">
                       <button aria-pressed={!linked} onClick={() => switchProjectTab(false)}>
@@ -805,6 +814,9 @@ export default function Workspace({ lock }: { lock: () => void }) {
                   }}
                 >
                   刷新数据
+                </Btn>
+                <Btn i={ImagePlus} onClick={() => open('cover')}>
+                  更换封面
                 </Btn>
                 <Btn
                   i={dark ? Sun : Moon}

@@ -1013,18 +1013,36 @@
   font-size: 0.94em;
   color: var(--muted);
 }
-.vault .E .coverButton {
+.vault .E .btn.coverButton {
   position: absolute;
   right: 14px;
   top: 14px;
+  width: 32px;
+  min-height: 32px;
+  border-radius: 50%;
   color: var(--ink);
-  font-size: 0.85em;
-  min-height: 30px;
   background: color-mix(in srgb, var(--surface) 76%, transparent);
   backdrop-filter: blur(14px);
   box-shadow: 0 1px 5px #121c3415;
+  opacity: 0;
+  pointer-events: none;
+  transition:
+    opacity 150ms ease,
+    background-color var(--trans),
+    color var(--trans),
+    transform var(--trans);
 }
-.vault .E .coverButton:hover {
+@media (any-hover: hover) {
+  .vault .E .folioHero:hover .coverButton:enabled {
+    opacity: 1;
+    pointer-events: auto;
+  }
+}
+.vault .E .btn.coverButton:focus-visible {
+  opacity: 1;
+  pointer-events: auto;
+}
+.vault .E .btn.coverButton:is(:hover, :focus-visible) {
   background: var(--surface);
   color: var(--link);
 }
@@ -1332,15 +1350,9 @@
   .vault .E .coverArt {
     mask-image: linear-gradient(90deg, transparent, #0001 38%, #000 93%);
   }
-  .vault .E .coverButton span {
-    display: none;
-  }
-  .vault .E .coverButton {
+  .vault .E .btn.coverButton {
     right: 9px;
     top: 9px;
-    width: 32px;
-    padding: 0;
-    justify-content: center;
   }
   .vault .folioRow {
     gap: 1px;

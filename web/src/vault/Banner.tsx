@@ -157,8 +157,12 @@ function useBox(element: HTMLElement | null) {
   return box
 }
 
-export function Banner(heading: Heading) {
-  const [editor, edit] = useState(false)
+export function Banner({
+  editing,
+  onEdit,
+  close,
+  ...heading
+}: Heading & { editing: boolean; onEdit: () => void; close: () => void }) {
   const hero = useRef<HTMLDivElement>(null)
   const [cover, show] = useState<Cover>()
   const updates = useRef<BroadcastChannel | null>(null)
@@ -187,14 +191,13 @@ export function Banner(heading: Heading) {
           cls="coverButton"
           label="更换封面"
           i={ImagePlus}
-          size={15}
-          onClick={() => edit(true)}
+          size={16}
+          aria-haspopup="dialog"
+          onClick={onEdit}
           disabled={cover === undefined}
-        >
-          <span>更换封面</span>
-        </Btn>
+        />
       </div>
-      {editor && (
+      {editing && cover !== undefined && (
         <CoverEditor
           hero={hero.current}
           cover={cover}
@@ -203,7 +206,7 @@ export function Banner(heading: Heading) {
             if (saved) updates.current?.postMessage('changed')
           }}
           heading={heading}
-          close={() => edit(false)}
+          close={close}
         />
       )}
     </>
@@ -231,10 +234,6 @@ function Preview({ cover, heading, size }: { cover: Cover; heading: Heading; siz
         }}
       >
         <HeaderContent cover={cover} heading={heading} />
-        <span className="btn coverButton">
-          <Icon i={ImagePlus} size={15} />
-          <span>更换封面</span>
-        </span>
       </div>
     </div>
   )
