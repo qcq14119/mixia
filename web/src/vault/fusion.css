@@ -1037,20 +1037,6 @@
   z-index: -1;
   mask-image: linear-gradient(90deg, transparent, #0001 21%, #000 63%);
 }
-.vault .E .artPreview .heroText {
-  padding: 24px;
-}
-.vault .E .artPreview .heroText h1 {
-  font-size: 1.5em;
-}
-.vault .E .artButtons,
-.vault .E .crop {
-  margin: 13px 0;
-}
-.vault .E .crop input {
-  width: 100%;
-  padding: 0;
-}
 .vault .E .paper h3 {
   padding: calc(24 * var(--v)) 2px calc(11 * var(--v));
   font-size: 1.04em;

@@ -667,14 +667,7 @@ export default function Workspace({ lock }: { lock: () => void }) {
               )}
               <div className="scroll folioScroll" ref={scroll}>
                 <div className="paper">
-                  <Banner
-                    key={page + id}
-                    scope={page + '-' + id}
-                    title={title}
-                    category={category}
-                    summary={summary}
-                    index={pr ? projects.indexOf(pr) + 1 : pl?.id || 0}
-                  />
+                  <Banner title={title} category={category} summary={summary} />
                   {pr && (
                     <div className="serviceTabs">
                       <button aria-pressed={!linked} onClick={() => switchProjectTab(false)}>
