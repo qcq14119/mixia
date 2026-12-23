@@ -1,0 +1,70 @@
+const { test } = require('node:test')
+const assert = require('node:assert/strict')
+const { randomBytes } = require('node:crypto')
+const { once } = require('node:events')
+const express = require('express')
+
+test('主密码可自由选择长度，改密校验当前密码、失败回滚、全库换密并锁定', async t => {
+  process.env.DB_PATH = ':memory:'
+  const { db, getMeta } = require('../dist/db')
+  assert.ok(db.memory)
+  const { authRouter } = require('../dist/routes/auth')
+  const { resolveKey } = require('../dist/session')
+  const { encrypt, decrypt } = require('../dist/crypto')
+  const { ENCRYPTED_FIELDS } = require('../dist/accounts-util')
+  const app = express()
+  app.use(express.json(), authRouter)
+  const server = app.listen(0, '127.0.0.1')
+  t.after(() => { server.close(); db.close() })
+  await once(server, 'listening')
+  async function post(path, body, status, token) {
+    const r = await fetch('http://127.0.0.1:' + server.address().port + '/' + path, {
+      method: 'POST', body: JSON.stringify(body),
+      headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: 'Bearer ' + token } : {}) },
+    })
+    assert.equal(r.status, status, path)
+    return r.json()
+  }
+  const password = randomBytes(1).toString('hex')
+  const newPassword = ' ' + randomBytes(14).toString('hex') + ' '
+  for (const p of ['', '   ', 21]) await post('setup', { password: p }, 400)
+  const first = await post('setup', { password }, 200)
+  await post('lock', {}, 200, first.token)
+  const { token } = await post('unlock', { password }, 200)
+  const oldKey = resolveKey(token)
+  const salt = getMeta('salt')
+  const data = randomBytes(18).toString('hex')
+  const enc = () => encrypt(data, oldKey)
+  db.prepare('INSERT INTO platforms(name,url,avatar,created_at) VALUES (?, ?, ?, 1)').run('demo',enc(),enc())
+  const add = db.prepare('INSERT INTO accounts(platform_id,created_at,updated_at,note,' +
+    ENCRYPTED_FIELDS.join(',') + ') VALUES (1,1,1,?, ' + ENCRYPTED_FIELDS.map(() => '?').join(',') + ')')
+  for (let i = 0; i < 35; i++) add.run('demo', ...ENCRYPTED_FIELDS.map(enc))
+  db.prepare('INSERT INTO projects(name,links) VALUES (?,?)').run('sample','invalid')
+  const before = () => db.prepare('SELECT * FROM accounts ORDER BY id').all()
+  const initial = before()
+  const change = { currentPassword: password, newPassword }
+  await post('change-password', change, 401)
+  await post('change-password', { ...change, currentPassword: 'wrong' }, 403, token)
+  await post('change-password', { ...change, newPassword: '' }, 400, token)
+  await post('change-password', { ...change, newPassword: password }, 400, token)
+  await post('change-password', change, 500, token)
+  assert.ok(getMeta('salt') === salt && JSON.stringify(before()) === JSON.stringify(initial))
+  assert.ok(resolveKey(token) === oldKey)
+  db.prepare('UPDATE projects SET links=?').run(enc())
+  await post('change-password', change, 200, token)
+  assert.ok(getMeta('salt') !== salt && !resolveKey(token) && oldKey.every(n => !n))
+  await post('unlock', { password }, 401)
+  const updated = await post('unlock', { password: newPassword }, 200)
+  const key = resolveKey(updated.token)
+  const rows = before()
+  assert.equal(rows.length,35)
+  for (const row of rows) {
+    for (const field of ENCRYPTED_FIELDS) assert.ok(decrypt(row[field],key) === data)
+    assert.equal(row.note,'demo')
+  }
+  const platform = db.prepare('SELECT url,avatar FROM platforms').get()
+  for (const value of [platform.url,platform.avatar,db.prepare('SELECT links FROM projects').get().links])
+    assert.ok(decrypt(value,key) === data)
+  await post('change-password', {currentPassword:newPassword,newPassword:password}, 200,updated.token)
+  await post('unlock',{ password },200)
+})

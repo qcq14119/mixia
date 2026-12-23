@@ -1,4 +1,5 @@
 # Build from a committed checkout with Windows PowerShell, Git and Node 24 x64.
+param([switch]$Preview)
 $ErrorActionPreference = 'Stop'
 if ($PSVersionTable.PSEdition -eq 'Desktop') {
     Import-Module "$PSHOME\Modules\Microsoft.PowerShell.Utility\Microsoft.PowerShell.Utility.psd1"
@@ -7,6 +8,23 @@ $root = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot '..\..')).Path
 Set-Location -LiteralPath $root
 if ((node -p "process.platform+'-'+process.arch+'-'+process.versions.node.split('.')[0]") -ne 'win32-x64-24') {
     throw 'Use Node.js 24 x64 on Windows to match the native SQLite module.'
+}
+# Release builds require a clean checkout. A preview explicitly uses the staged snapshot.
+$dirty = git status --porcelain --untracked-files=normal
+if ($LASTEXITCODE -or (!$Preview -and $dirty)) { throw 'Commit the source before building a release.' }
+if ($Preview) {
+    git diff --quiet -- scripts/windows
+    if ($LASTEXITCODE) { throw 'Stage desktop preview changes first.' }
+    $revision = git write-tree
+} else {
+    $revision = git rev-parse HEAD
+}
+if ($LASTEXITCODE -or $revision -notmatch '^[a-f0-9]{40}$') { throw 'Invalid build revision' }
+$version = (Get-Content -Raw package.json | ConvertFrom-Json).version
+$launcher = Get-Content -Raw -Encoding UTF8 "$PSScriptRoot\Mixia.cs"
+if (!$launcher.Contains('AssemblyVersion("' + $version + '.0")') -or
+    !$launcher.Contains('AssemblyInformationalVersion("' + $version + '")')) {
+    throw 'Launcher and package versions must match.'
 }
 $release = Join-Path $root 'release'
 $work = Join-Path $release ('build-' + [Guid]::NewGuid().ToString('N').Substring(0,10))
@@ -49,12 +67,15 @@ try {
 
 # Restrict build inputs to committed source files. Never package data, exports, or local dependencies.
 $source = Join-Path $work 'src.zip'
-git archive --format=zip "--output=$source" HEAD -- scripts/windows/vault.cjs server/src server/tests server/package.json server/package-lock.json server/tsconfig.json web/src web/index.html web/package.json web/package-lock.json web/tsconfig.json web/postcss.config.js web/tailwind.config.js web/vite.config.ts ico/dt.ico
+git archive --format=zip "--output=$source" $revision -- scripts/windows package.json server/src server/tests server/package.json server/package-lock.json server/tsconfig.json web/src web/index.html web/package.json web/package-lock.json web/tsconfig.json web/postcss.config.js web/tailwind.config.js web/vite.config.ts ico/dt.ico
 if ($LASTEXITCODE) { throw 'git archive failed' }
 [IO.Compression.ZipFile]::ExtractToDirectory($source, $work)
 Push-Location -LiteralPath $work
 try {
     foreach ($project in 'server','web') {
+        if ((Get-Content -Raw "$project/package.json" | ConvertFrom-Json).version -ne $version) {
+            throw 'Server, web and launcher versions must match.'
+        }
         npm.cmd --prefix $project ci --include=dev --no-audit --no-fund
         if ($LASTEXITCODE) { throw 'Dependency installation failed' }
         npm.cmd --prefix $project run build
@@ -62,16 +83,22 @@ try {
     }
     & "$payload\node.exe" --test 'server/tests/*.cjs'
     if ($LASTEXITCODE) { throw 'Tests failed' }
-    node "$PSScriptRoot\collect.cjs"
+    node "$work\scripts\windows\collect.cjs"
     if ($LASTEXITCODE) { throw 'Payload assembly failed' }
-    Copy-Item -LiteralPath "$PSScriptRoot\desktop.cjs","$PSScriptRoot\vault.cjs" -Destination $payload
+    $buildScripts = Join-Path $work 'scripts\windows'
+    if ($Preview) {
+        $sourceFile = Join-Path $buildScripts 'Mixia.cs'
+        $previewSource = (Get-Content -Raw -Encoding UTF8 $sourceFile).Replace('AssemblyInformationalVersion("' + $version + '")', 'AssemblyInformationalVersion("' + $version + '-preview")')
+        Set-Content -LiteralPath $sourceFile -Value $previewSource -Encoding UTF8
+    }
+    Copy-Item -LiteralPath "$buildScripts\desktop.cjs","$buildScripts\vault.cjs" -Destination $payload
     $zip = Join-Path $work 'mixia.zip'
     [IO.Compression.ZipFile]::CreateFromDirectory($payload, $zip, [IO.Compression.CompressionLevel]::Optimal, $false)
     $id = (Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash.Substring(0,24)
-    ('internal static class Payload { internal const string Id = "' + $id + '"; }') | Set-Content -Encoding Ascii Payload.cs
-    $exe = Join-Path $release 'Mixia-Windows-x64.exe'
-    & "$PSScriptRoot\pack-icon.ps1" -Source (Join-Path $work 'ico\dt.ico') -Output (Join-Path $work 'desktop.ico')
-    & $compiler /nologo /target:winexe /platform:x64 /codepage:65001 /optimize+ /debug- /win32icon:desktop.ico "/win32manifest:$PSScriptRoot\app.manifest" /r:payload\Microsoft.Web.WebView2.Core.dll /r:payload\Microsoft.Web.WebView2.WinForms.dll /resource:mixia.zip,mixia.zip /r:System.Drawing.dll /r:System.Windows.Forms.dll /r:System.IO.Compression.dll /r:System.IO.Compression.FileSystem.dll "/out:$exe" "$PSScriptRoot\Mixia.cs" "$PSScriptRoot\VaultWindow.cs" Payload.cs
+    ('internal static class Payload { internal const string Id = "' + $id + '"; internal const string Source = "' + $revision.Substring(0,10) + '"; }') | Set-Content -Encoding Ascii Payload.cs
+    $exe = Join-Path $release $(if ($Preview) { 'Mixia-preview.exe' } else { 'Mixia-Windows-x64.exe' })
+    & "$buildScripts\pack-icon.ps1" -Source (Join-Path $work 'ico\dt.ico') -Output (Join-Path $work 'desktop.ico')
+    & $compiler /nologo /target:winexe /platform:x64 /codepage:65001 /optimize+ /debug- /win32icon:desktop.ico "/win32manifest:$buildScripts\app.manifest" /r:payload\Microsoft.Web.WebView2.Core.dll /r:payload\Microsoft.Web.WebView2.WinForms.dll /resource:mixia.zip,mixia.zip /r:System.Net.Http.dll /r:System.Drawing.dll /r:System.Windows.Forms.dll /r:System.IO.Compression.dll /r:System.IO.Compression.FileSystem.dll "/out:$exe" "$buildScripts\Mixia.cs" "$buildScripts\VaultWindow.cs" "$buildScripts\DesktopUpdate.cs" "$buildScripts\Portable.cs" Payload.cs
     if ($LASTEXITCODE) { throw 'Launcher compilation failed' }
     $digest = (Get-FileHash -LiteralPath $exe -Algorithm SHA256).Hash.ToLowerInvariant()
     ($digest + '  ' + (Split-Path -Leaf $exe)) | Set-Content -Encoding Ascii ($exe + '.sha256')

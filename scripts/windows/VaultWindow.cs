@@ -3,6 +3,7 @@ using System.Diagnostics;
 using System.Drawing;
 using System.IO;
 using System.Windows.Forms;
+using System.Threading;
 using Microsoft.Web.WebView2.Core;
 using Microsoft.Web.WebView2.WinForms;
 
@@ -15,7 +16,8 @@ internal sealed class VaultWindow : Form {
         Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleCenter,
         Text = "正在打开密匣…", ForeColor = Color.DimGray
     };
-    private bool maximized;
+    private bool maximized, maintaining;
+    private readonly CancellationTokenSource closing = new CancellationTokenSource();
     private static bool configured;
 
     internal VaultWindow(string address, string folder, string runtime, Icon logo, Action unavailable, Action openDataDirectory) {
@@ -77,6 +79,11 @@ internal sealed class VaultWindow : Form {
                     openData();
                     return;
                 }
+                if (e.Uri == url + "#create-shortcut" || e.Uri == url + "#check-for-updates") {
+                    bool shortcut = e.Uri == url + "#create-shortcut";
+                    BeginInvoke(new Action(delegate { Maintenance(shortcut); }));
+                    return;
+                }
                 Uri target;
                 if (!Uri.TryCreate(e.Uri, UriKind.Absolute, out target) ||
                     (target.Scheme != "https" && target.Scheme != "http") || target.UserInfo != "") return;
@@ -92,11 +99,44 @@ internal sealed class VaultWindow : Form {
                 else if (e.WebErrorStatus != CoreWebView2WebErrorStatus.OperationCanceled)
                     status.Text = "无法加载本地页面，请从托盘退出后重新打开。";
             };
-            await core.AddScriptToExecuteOnDocumentCreatedAsync("Object.defineProperty(window,'__mixiaDesktop',{value:true})");
+            await core.AddScriptToExecuteOnDocumentCreatedAsync(
+                "Object.defineProperty(window,'__mixiaDesktop',{value:true});" +
+                "Object.defineProperty(window,'__mixiaPreview',{value:" +
+                (Application.ProductVersion.Contains("preview") ? "true" : "false") + "});" +
+                "Object.defineProperty(window,'__mixiaBuild',{value:'" + Payload.Source + "'});");
             if (!IsDisposed) core.Navigate(url);
         } catch {
             if (!IsDisposed) BeginInvoke(fallback);
         }
+    }
+
+    private async void Maintenance(bool shortcut) {
+        if (maintaining || IsDisposed || !Visible) return;
+        maintaining = true;
+        try {
+            if (shortcut) DesktopUpdate.Shortcut(this);
+            else await DesktopUpdate.Check(this, delegate(string message) {
+                status.Text = message;
+                status.Show();
+                status.BringToFront();
+            }, closing.Token);
+        } catch (Exception error) {
+            if (!IsDisposed && !closing.IsCancellationRequested) {
+                string message = "无法从 GitHub 获取更新，请检查网络或稍后再试。";
+                if (error is InvalidDataException) message = "版本信息或文件校验未通过，已取消更新。";
+                else if (error is UnauthorizedAccessException || error is IOException)
+                    message = "无法写入程序目录。请检查磁盘空间、写入权限或文件占用。";
+                MessageBox.Show(this, message, "检查更新", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            }
+        } finally {
+            maintaining = false;
+            if (!IsDisposed) status.Hide();
+        }
+    }
+
+    protected override void Dispose(bool disposing) {
+        if (disposing && !IsDisposed) closing.Cancel();
+        base.Dispose(disposing);
     }
 
     internal void ResetSession() {

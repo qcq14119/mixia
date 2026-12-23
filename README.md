@@ -12,21 +12,37 @@
 
 适用于 Windows 10 / 11 x64（使用系统自带的 .NET Framework 4.7.2 或更高版本）。只下载 EXE 即可，无需安装 Node.js、npm 或数据库，也无需管理员权限。
 
-1. 双击新版 EXE 在独立窗口中使用。内置界面使用 [Microsoft Edge WebView2 运行时](https://developer.microsoft.com/microsoft-edge/webview2/)，若系统缺少运行时，可临时改用浏览器。新库首次使用需设置至少 12 位的主密码，旧库沿用原密码。
+1. 双击新版 EXE 在独立窗口中使用。内置界面使用 [Microsoft Edge WebView2 运行时](https://developer.microsoft.com/microsoft-edge/webview2/)，若系统缺少运行时，可临时改用浏览器。首次使用设置主密码，旧库沿用原密码。
 2. 最小化保留任务栏图标，点 × 隐藏到托盘。单击托盘或再开一次 EXE 唤回窗口。未锁定时保留页面。平台和服务链接在默认浏览器打开。没有开机自启。
 3. 在托盘右键菜单选择「立即锁定」「自动锁定」或「退出」。默认无操作 30 分钟自动锁定，可调为 5、15、30、60 或 120 分钟。系统锁屏、挂起时也会锁定。退出时会关闭本地服务。
 4. 升级或备份前，在桌面版解锁后点击「更多操作」→「打开数据目录」确认位置，再从托盘选择「退出」并备份整个目录。请勿分享已使用的项目目录、账号库或导出包。
 
+#### 便携目录与更新
+
+请把下载的 EXE 放在自己有写入权限、准备长期存放密匣的目录里。首次双击会在旁边创建并打开以下目录中的程序。若所在目录已经叫「密匣」，会直接使用该目录。首次启动成功后可移走外层下载文件，日常使用文件夹内的程序。
+
+```text
+密匣/
+  密匣.exe         桌面程序
+  data/            账号库 accounts.db 和数据库附属文件
+  config/          窗口、锁定时间、WebView 数据和便携标记
+  runtime/         自动解包的运行组件
+  backup/          更新前保留的旧 EXE，不含账号库
+```
+
+- 「更多操作」→「设置」→「创建桌面快捷方式」会指向当前程序。需要移动时先从托盘退出，整目录一起移动，再重新创建快捷方式。请勿删除 `config/portable-v1`，也不要把用过的目录发给别人。
+- 「检查更新」手动访问本仓库 GitHub Releases。确认后下载新版 EXE 与校验文件，核对 SHA-256 和版本后替换当前程序，重启生效。程序备份不能恢复账号数据，升级前请单独备份 `data/`。
+- 旧版升级请先备份并退出旧版。首次运行会检查旧版登记的路径和默认位置 `%LOCALAPPDATA%\Mixia\data\accounts.db`。若检测到目录外的旧库且本地无库，会先询问是否复制。原库保留，两份不再同步。旧库仍在使用或有未写回的数据时请先正常打开并退出旧版，再运行目录内的程序。
+- EXE 只监听本机回环地址，默认端口为 17331。端口被占用时会尝试其他空闲端口。没有 WebView2 时可在浏览器中使用，桌面专属操作需在桌面窗口执行。
+
 #### Windows 版共用账号库
 
-同一个 Windows 用户的桌面 EXE 和新版「启动.bat」可轮流访问同一个 SQLite 文件。切换前先在托盘选择「退出」或在 BAT 窗口按 Ctrl+C。只关闭浏览器或点窗口 × 不会停止后台。解锁状态不会跨进程传递。主题、封面和折叠偏好由各自的浏览器环境保存。
+在源码目录创建 `release/`，将同一份发行文件放在 `release/Mixia-Windows-x64.exe`。桌面版会直接以项目根目录为便携目录。原有的 `data/accounts.db` 留在原位，无需再导入，也不会嵌套创建「密匣」文件夹。
 
-- **原来用 BAT**。先用新版 BAT 启动一次，再关闭其启动窗口，随后打开新版 EXE。如果只存在项目内的 `data/accounts.db`，BAT 会把它的绝对路径记录在 `%LOCALAPPDATA%\Mixia\vault-path.txt`，数据库留在原处。移动项目前请备份。路径失效时不会自动另建新库。
-- **新安装或原来只用 EXE**。没有项目旧库、也没有指定共享位置时，默认使用 `%LOCALAPPDATA%\Mixia\data\accounts.db`。
-- **原来两边各有一份库**。首次运行新版 BAT 时如遇冲突会停止。请关闭两个程序并分别备份，在目标项目根目录运行 `node scripts/windows/vault.cjs project` 选择项目库，或运行 `node scripts/windows/vault.cjs desktop` 选择原 EXE 库。仅记录已有库的位置，不会移动、合并或覆盖数据库。移动项目后可用同一命令重新指定路径。
-- 共享机制限新版 Windows 桌面版与本机启动器。显式设置 `DB_PATH` 的源码启动器优先使用自定义路径。开发模式、直接运行 `npm start`、Linux 和 Docker 不使用 Windows 共享配置，不会跨设备同步。请勿用多个进程同时写同一库。
-
-EXE 只监听本机回环地址，默认端口为 17331。端口被占用时自动选用其他空闲端口，请从托盘打开。程序文件解包到 `%LOCALAPPDATA%\Mixia\runtime`。删除 EXE 不会删除本地库。
+- 新版「启动.bat」和上述 EXE 可轮流使用项目库。切换前在托盘选择「退出」或在 BAT 窗口按 Ctrl+C。点 × 只会隐藏桌面窗口。两者的解锁状态、封面和外观偏好分别保存。
+- 首次切换如检测到两份不同的库，请先退出程序，分别备份并确认哪份最新。要使用项目库，可在项目根目录运行 `node scripts/windows/vault.cjs project` 登记位置。该操作不移动或合并文件。已有便携标记时，默认按项目相对路径找库，缺库会停止启动。
+- 源码启动器显式设置的 `DB_PATH` 优先。开发模式、直接运行 `npm start`、Linux 和 Docker 不使用 Windows 共享配置。请勿用多个进程同时写入同一库。
+- 桌面更新只替换运行中的 EXE，`git pull` 只更新源码。两种启动方式需要分别更新到同一发行版本。可在桌面「设置」核对正式版本号和 Git 提交标识。
 
 此版本没有代码签名。请从本仓库的 Releases 下载。可在下载目录打开 PowerShell，运行 `Get-FileHash .\Mixia-Windows-x64.exe -Algorithm SHA256`，与同版本发布页的 SHA-256 核对。
 
@@ -47,7 +63,15 @@ cd mixia
 - Linux 在项目根目录运行 `sh start.sh`。使用普通用户权限即可。
 - 两个平台也都可以在项目根目录执行 `npm run launch`。首次运行自动安装依赖并构建，之后按文件变化重新构建。
 
-浏览器打开 [http://localhost:7330](http://localhost:7330)。首次设置至少 12 位的独立主密码，妥善保存，遗忘后无法恢复。旧库沿用原主密码。按 Ctrl+C 停止服务。
+浏览器打开 [http://localhost:7330](http://localhost:7330)。首次使用时设置主密码，旧库沿用原主密码。按 Ctrl+C 停止服务。
+
+使用 Git 克隆时，源码目录不含打包好的 EXE。更新网页版前，先停止服务并备份数据，在无本地改动的项目根目录执行 `git pull --ff-only`，再用原来的 BAT 或 SH 启动。源码更新不会改变独立下载的 EXE。需要自行构建桌面版时见下方「构建 Windows 发行文件」。
+
+#### 主密码
+
+主密码不限制最少位数或字符组合，不能留空或只填空白。建议使用独立的长口令并妥善保存。密匣不会保存主密码，忘记后无法恢复加密内容。早期版本的解锁页会拦截不足 4 位的密码，共用账号库时请同步升级各个启动端。
+
+在「更多操作」→「设置」→「修改主密码」中输入当前主密码和两次新主密码。确认后重新加密当前库中的账号凭据、平台网址及头像、项目服务信息，成功后自动锁定。如有记录无法解密，整次操作回滚。改密前请先备份，并在完成后重新备份。此前的数据库备份仍需当时的主密码，已有加密导出的独立密码不受影响。
 
 #### Linux 服务器与 Docker Compose
 
@@ -155,7 +179,7 @@ npm test
 
 ### 构建 Windows 发行文件
 
-在 Windows x64 上使用 Git、Node.js 24 x64、Windows PowerShell 5.1 和 .NET Framework 自带的 C# 编译器。先提交应用源码，再在仓库根目录运行 `npm run package:win`。构建器从 Git HEAD 提取前后端源码，使用当前工作区的 `scripts/windows`，在独立目录中安装锁定依赖、构建并运行测试。运行时来自 [Node.js 官方 v24.24.0 发行目录](https://nodejs.org/dist/v24.24.0/)，下载后核对固定 SHA-256。Windows 构建同时校验微软 WebView2 SDK 1.0.3650.58，并打包其运行库加载器、托管组件及许可文件。输出在 `release/`，只分发 EXE 和对应的校验文件。
+在 Windows x64 上使用 Git、Node.js 24 x64、Windows PowerShell 5.1 和 .NET Framework 自带的 C# 编译器。正式打包前请统一根目录、前后端和桌面启动器的版本号，提交更改并保持工作区干净，再执行 `npm run package:win`。构建器从同一 Git 提交提取桌面启动器、前后端和测试，在独立目录中安装锁定依赖、构建并运行测试。正式版只构建一次，本地验证和发布使用同一份 EXE 和 SHA-256 文件。开发预览可先暂存待测文件，再执行 `powershell -NoProfile -File scripts/windows/build.ps1 -Preview`，输出标有「本地预览」和暂存树标识的 `Mixia-preview.exe`，不用于发布。运行时来自 [Node.js 官方 v24.24.0 发行目录](https://nodejs.org/dist/v24.24.0/)，下载后核对固定 SHA-256。Windows 构建同时校验微软 WebView2 SDK 1.0.3650.58，并打包其运行库加载器、托管组件及许可文件。输出在 `release/`，只分发 EXE 和对应的校验文件。
 
 ## API 速览
 
@@ -166,6 +190,7 @@ npm test
 | 认证 | `GET /api/status` | 初始化 / 解锁状态、剩余锁定时间 |
 | 认证 | `POST /api/setup` | 首次设置主密码并解锁 |
 | 认证 | `POST /api/unlock` | 校验主密码、建立会话 |
+| 认证 | `POST /api/change-password` | 已解锁时校验当前主密码并重新加密，完成后注销会话 |
 | 认证 | `POST /api/lock` | 锁定、清除内存密钥 |
 | 项目 | GET /api/projects、POST /api/projects | 列表、新建，包含 name 和 links |
 | 项目 | PUT /api/projects/:id、DELETE /api/projects/:id | 修改、删除时带上当前 revision，修改时保留已有服务的 index |

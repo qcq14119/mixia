@@ -12,12 +12,18 @@ function resolveVault(home, project, choice) {
   const pointer = path.join(home, 'vault-path.txt')
   const standard = path.join(home, 'data', 'accounts.db')
   const source = project && path.join(project, 'data', 'accounts.db')
-  fs.mkdirSync(home, { recursive: true })
+  // A portable checkout always follows its own database, including after a folder move.
+  if (project && fs.existsSync(path.join(project, 'config', 'portable-v1'))) {
+    if (choice === 'desktop') throw Error('conflict')
+    if (!fs.existsSync(source) || !fs.statSync(source).size) throw Error('missing')
+    return source
+  }
   const saved = fs.existsSync(pointer)
   if (choice) {
     if (!['project', 'desktop'].includes(choice)) throw Error('choice')
     const selected = choice === 'project' ? source : standard
     if (!selected || !fs.statSync(selected).isFile()) throw Error('missing')
+    fs.mkdirSync(home, { recursive: true })
     const temp = pointer + '.' + process.pid
     fs.writeFileSync(temp, selected, { flag: 'wx' })
     fs.renameSync(temp, pointer)
@@ -33,7 +39,7 @@ function resolveVault(home, project, choice) {
     if (fs.existsSync(standard) && !same(source, standard)) throw Error('conflict')
     return resolveVault(home, project, 'project')
   }
-  return standard
+  return source && !fs.existsSync(standard) ? source : standard
 }
 
 // The OS releases the named pipe even after a crash. Acquire before loading SQLite.

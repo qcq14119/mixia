@@ -57,7 +57,12 @@ function Main() {
     setScreen('unlock')
     result.catch(() => toast.error('本页已锁定，服务端会话未确认关闭'))
   }
-  if (screen === 'vault') return <Workspace lock={lock} />
+  function passwordChanged() {
+    setToken(null)
+    setScreen('unlock')
+    toast.success('主密码已修改，请用新密码解锁')
+  }
+  if (screen === 'vault') return <Workspace lock={lock} passwordChanged={passwordChanged} />
   if (screen === 'setup' || screen === 'unlock')
     return <UnlockScreen initialized={screen === 'unlock'} onUnlocked={() => setScreen('vault')} />
   return (

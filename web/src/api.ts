@@ -74,8 +74,10 @@ async function request<T>(path: string, opts: RequestOptions = {}): Promise<T> {
     } catch {
       // ignore
     }
-    setToken(null)
-    if (onLocked) onLocked()
+    if (token) {
+      setToken(null)
+      onLocked?.()
+    }
     throw new ApiError(message, 401, code)
   }
 
@@ -114,6 +116,8 @@ export const api = {
     request<{ token: string }>('/setup', { method: 'POST', body: { password } }),
   unlock: (password: string) =>
     request<{ token: string }>('/unlock', { method: 'POST', body: { password } }),
+  changePassword: (currentPassword: string, newPassword: string) =>
+    request<{ ok: boolean }>('/change-password', { method: 'POST', body: { currentPassword, newPassword } }),
   lock: () => request<{ ok: boolean }>('/lock', { method: 'POST' }),
 
   listProjects: () => request<{ projects: Project[] }>('/projects'),

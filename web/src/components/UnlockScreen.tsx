@@ -24,8 +24,8 @@ export default function UnlockScreen({ initialized, onUnlocked }: Props) {
   async function submit(e: React.FormEvent) {
     e.preventDefault()
     setError(null)
-    if (password.length < (isSetup ? 12 : 4)) {
-      setError(isSetup ? '新主密码至少 12 位' : '主密码至少 4 位')
+    if (isSetup ? !password.trim() : !password) {
+      setError('请输入主密码')
       return
     }
     if (isSetup && password !== confirm) {
@@ -66,7 +66,7 @@ export default function UnlockScreen({ initialized, onUnlocked }: Props) {
           value={password}
           onChange={(e) => setPassword(e.target.value)}
           className="mb-3 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-slate-900 focus:ring-1 focus:ring-slate-900"
-          placeholder={isSetup ? '至少 12 位，建议使用独立长口令' : '输入主密码'}
+          placeholder={isSetup ? '设置主密码' : '输入主密码'}
           autoComplete={isSetup ? 'new-password' : 'current-password'}
         />
 
@@ -90,7 +90,7 @@ export default function UnlockScreen({ initialized, onUnlocked }: Props) {
 
         {isSetup && (
           <p className="mb-3 rounded-lg bg-amber-50 px-3 py-2 text-xs leading-relaxed text-amber-700">
-            主密码不会保存，用于加密你的账号数据。请务必牢记，遗忘将无法找回已加密内容。
+            建议使用较长且独立的口令。主密码用于加密账号数据，遗忘后无法找回。
           </p>
         )}
 

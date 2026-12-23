@@ -12,8 +12,8 @@ using System.Windows.Forms;
 [assembly: AssemblyTitle("密匣")]
 [assembly: AssemblyProduct("Mixia · 密匣")]
 [assembly: AssemblyDescription("个人账号与项目管理")]
-[assembly: AssemblyVersion("1.1.2.0")]
-[assembly: AssemblyInformationalVersion("1.1.2")]
+[assembly: AssemblyVersion("1.2.0.0")]
+[assembly: AssemblyInformationalVersion("1.2.0")]
 
 internal static class Mixia {
     [STAThread]
@@ -37,15 +37,23 @@ internal static class Mixia {
                 }
                 if (quit || lockOnly) return;
                 try {
-                    using (var tray = new Tray(open, stop, seal, silent)) Application.Run(tray);
+                    string launch;
+                    var portable = Portable.Locate(Application.ExecutablePath, out launch);
+                    if (launch != null) DesktopUpdate.RestartPath = launch;
+                    else using (var tray = new Tray(open, stop, seal, silent, portable)) Application.Run(tray);
                 } finally {
                     instance.ReleaseMutex();
                 }
             }
+            if (DesktopUpdate.RestartPath != null) {
+                Process.Start(new ProcessStartInfo(DesktopUpdate.RestartPath, silent ? "--no-browser" : "") {
+                    WorkingDirectory = Path.GetDirectoryName(DesktopUpdate.RestartPath), UseShellExecute = true
+                });
+            }
         } catch (VaultException e) {
             MessageBox.Show(e.Message, "密匣", MessageBoxButtons.OK, MessageBoxIcon.Information);
         } catch (Exception) {
-            MessageBox.Show("无法启动密匣。请检查当前用户的本地目录权限和可用磁盘空间。", "密匣", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            MessageBox.Show("无法启动密匣。请确认程序所在目录可写、空间充足，并已退出旧版。", "密匣", MessageBoxButtons.OK, MessageBoxIcon.Error);
         }
     }
 }
@@ -61,6 +69,7 @@ internal sealed class Tray : ApplicationContext {
     private readonly ContextMenuStrip menu = new ContextMenuStrip();
     private readonly System.Windows.Forms.Timer timer = new System.Windows.Forms.Timer();
     private readonly string home, data, database;
+    private readonly Portable portable;
     private readonly ConcurrentQueue<string> messages = new ConcurrentQueue<string>();
     private readonly ToolStripMenuItem timeout = new ToolStripMenuItem("自动锁定");
     private readonly int[] durations = { 5, 15, 30, 60, 120 };
@@ -74,22 +83,17 @@ internal sealed class Tray : ApplicationContext {
     private volatile string url;
     private DateTime deadline;
 
-    internal Tray(EventWaitHandle open, EventWaitHandle stop, EventWaitHandle seal, bool silent) {
+    internal Tray(EventWaitHandle open, EventWaitHandle stop, EventWaitHandle seal, bool silent, Portable portable) {
         this.open = open;
         this.stop = stop;
         this.seal = seal;
         launch = !silent;
-        home = Path.Combine(Environment.GetEnvironmentVariable("LOCALAPPDATA"), "Mixia");
-        var pointer = Path.Combine(home, "vault-path.txt");
-        database = Path.Combine(home, "data", "accounts.db");
-        if (File.Exists(pointer)) {
-            database = File.ReadAllText(pointer).Trim();
-            if (!Path.IsPathRooted(database) || Path.GetFileName(database) != "accounts.db" ||
-                !File.Exists(database))
-                throw new VaultException("原账号库不可用，请检查磁盘和目录。没有创建新库。");
-        }
+        this.portable = portable;
+        string legacy = Path.Combine(Environment.GetEnvironmentVariable("LOCALAPPDATA"), "Mixia");
+        portable.Initialize(legacy, Portable.Confirm);
+        home = portable.Config;
+        database = portable.Database;
         data = Path.GetDirectoryName(database);
-        Directory.CreateDirectory(data);
         if (File.Exists(database)) {
             // Older BAT releases do not know about our named pipe.
             try { using (File.Open(database, FileMode.Open, FileAccess.Read, FileShare.None)) {} }
@@ -132,7 +136,7 @@ internal sealed class Tray : ApplicationContext {
 
     // Publish only a fully unpacked runtime. Versions share the data directory, never the code.
     private string Prepare() {
-        string cache = Path.Combine(home, "runtime");
+        string cache = Path.Combine(portable.Root, "runtime");
         Directory.CreateDirectory(cache);
         string target = Path.Combine(cache, Payload.Id);
         if (!Directory.Exists(target)) {
@@ -165,7 +169,7 @@ internal sealed class Tray : ApplicationContext {
         info.EnvironmentVariables["DB_PATH"] = database;
         info.EnvironmentVariables["LOCK_TIMEOUT_MIN"] = minutes.ToString();
         info.EnvironmentVariables.Remove("MIXIA_EXISTING_DB");
-        if (File.Exists(database) || File.Exists(Path.Combine(home, "vault-path.txt")))
+        if (File.Exists(database) || portable.Existing)
             info.EnvironmentVariables["MIXIA_EXISTING_DB"] = "1";
         child.StartInfo = info;
         child.OutputDataReceived += delegate(object sender, DataReceivedEventArgs e) {
@@ -241,7 +245,7 @@ internal sealed class Tray : ApplicationContext {
 
     private void Tick(object sender, EventArgs args) {
         if (exiting) return;
-        if (stop.WaitOne(0)) { ExitThread(); return; }
+        if (DesktopUpdate.RestartPath != null || stop.WaitOne(0)) { ExitThread(); return; }
         if (open.WaitOne(0)) launch = true;
         if (seal.WaitOne(0)) Lock();
         try {
@@ -250,6 +254,7 @@ internal sealed class Tray : ApplicationContext {
                 throw new InvalidOperationException();
             if (url == null) return;
             if (timer.Interval != 150) {
+                if (!portable.Existing) File.WriteAllText(portable.Marker, "1");
                 timer.Interval = 150;
                 icon.Text = "密匣 · 单击打开，右键退出";
             }
@@ -266,7 +271,7 @@ internal sealed class Tray : ApplicationContext {
         } catch (Exception) {
             timer.Stop();
             Discard();
-            MessageBox.Show(busy ? BusyMessage : "本地服务未能启动或意外停止。请退出密匣，检查磁盘空间和写入权限。如需重新解包，可移走 %LOCALAPPDATA%\\Mixia\\runtime 文件夹。请保留 data 文件夹。", "密匣", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            MessageBox.Show(busy ? BusyMessage : "本地服务未能启动或意外停止。请退出密匣，检查磁盘空间和写入权限。如需重新解包，可移走 密匣目录中的 runtime 文件夹。请保留 data 和 config 文件夹。", "密匣", MessageBoxButtons.OK, MessageBoxIcon.Error);
             ExitThread();
         }
     }

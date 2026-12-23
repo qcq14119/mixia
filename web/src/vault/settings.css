@@ -1,0 +1,52 @@
+.vault dialog:has(.appSettings, #change-master) {
+  width: min(94vw, 424px);
+}
+.vault .appSettings,
+.vault #change-master {
+  display: grid;
+  gap: 16px;
+}
+.vault .settingsBrand {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+}
+.vault .settingsBrand strong {
+  display: block;
+  font-size: 1.22em;
+}
+.vault .settingsRows {
+  background: var(--faint);
+  border-radius: var(--r);
+  overflow: hidden;
+}
+.vault .settingsRows .btn {
+  width: 100%;
+  min-height: 49px;
+  padding-inline: 14px;
+  gap: 11px;
+  color: var(--ink);
+  border-radius: 0;
+  font-size: 1em;
+}
+.vault .settingsRows .btn + .btn {
+  border-top: var(--hair);
+}
+.vault .settingsRows svg:first-child {
+  color: var(--link);
+}
+.vault .settingsRows svg:last-child {
+  margin-left: auto;
+  color: var(--muted);
+}
+.vault #change-master label {
+  display: grid;
+  gap: 6px;
+}
+.vault #change-master input {
+  min-height: 40px;
+}
+.vault .appSettings small,
+.vault #change-master small {
+  line-height: 1.65;
+}

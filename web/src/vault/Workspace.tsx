@@ -4,6 +4,7 @@ import {
   KeyRound,
   Link2,
   LockKeyhole,
+  Settings,
   Settings2,
   Ellipsis,
   PanelLeft,
@@ -53,12 +54,14 @@ import {
 } from './Browse'
 import { ProjectDeadline } from './ProjectExpiry'
 import { Banner } from './Banner'
+import { SettingsPanel } from './SettingsPanel'
 
 type Panel =
   | 'link-account'
   | 'service'
   | 'nav'
   | 'menu'
+  | 'settings'
   | 'cover'
   | 'manager'
   | 'filter'
@@ -81,7 +84,13 @@ function loadFolds(): number[] {
 function searchable(x: Entry) {
   return [x.name, ...linksFor(x).flatMap((l) => [l.url, l.label])].join(' ').toLowerCase()
 }
-export default function Workspace({ lock }: { lock: () => void }) {
+export default function Workspace({
+  lock,
+  passwordChanged,
+}: {
+  lock: () => void
+  passwordChanged: () => void
+}) {
   const toast = useToast()
   const [data, setData] = useState<Data>({
     accounts: [],
@@ -832,12 +841,16 @@ export default function Workspace({ lock }: { lock: () => void }) {
                 >
                   {dark ? '浅色' : '深色'}模式
                 </Btn>
+                <Btn i={Settings} onClick={() => open('settings')}>
+                  设置
+                </Btn>
                 <Btn i={LockKeyhole} onClick={lock}>
                   锁定密匣
                 </Btn>
               </div>
             </Modal>
           )}
+          {panel === 'settings' && <SettingsPanel close={close} changed={passwordChanged} />}
           {panel === 'filter' && (
             <Filter
               page={page}

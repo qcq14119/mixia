@@ -1,5 +1,10 @@
 # Local vaults, SQLite and backup copies (including WAL sidecars)
 data/
+config/
+runtime/
+WebView/
+密匣/
+.mixia-*.tmp
 storage/
 backups/
 backup/

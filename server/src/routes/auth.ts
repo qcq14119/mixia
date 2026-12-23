@@ -1,7 +1,8 @@
-import { extractToken } from '../middleware'
-import { Router } from 'express'
-import { getMeta, setMeta, isInitialized } from '../db'
-import { deriveKey, generateSalt, createVerifier, verifyKey } from '../crypto'
+import { extractToken, requireUnlock } from '../middleware'
+import { Router, type Response } from 'express'
+import { db, getMeta, isInitialized } from '../db'
+import { rotateMasterKey, saveMasterKey } from '../master-password'
+import { deriveKey, generateSalt, verifyKey } from '../crypto'
 import { createSession, clearSession, resolveKey, remainingSeconds } from '../session'
 
 export const authRouter = Router()
@@ -23,16 +24,14 @@ authRouter.post('/setup', (req, res) => {
     res.status(400).json({ error: '已初始化，请直接解锁' })
     return
   }
-  const password = String(req.body?.password ?? '')
-  if (password.length < 12) {
-    res.status(400).json({ error: '新主密码至少 12 位' })
+  const password = req.body?.password
+  if (typeof password !== 'string' || !password.trim()) {
+    res.status(400).json({ error: '主密码不能为空' })
     return
   }
   const salt = generateSalt()
   const key = deriveKey(password, salt)
-  const verifier = createVerifier(key)
-  setMeta('salt', salt.toString('base64'))
-  setMeta('verifier', verifier)
+  db.transaction(saveMasterKey)(key, salt)
   const token = createSession(key)
   res.json({ token })
 })
@@ -40,13 +39,11 @@ authRouter.post('/setup', (req, res) => {
 // 单用户实例使用统一退避，不信任代理转发的来源 IP。
 let failed = 0
 let retryAt = 0
-/** 解锁：校验主密码，建立内存会话 */
-authRouter.post('/unlock', (req, res) => {
-  if (!isInitialized()) {
-    res.status(400).json({ error: '尚未初始化主密码' })
+function authenticate(password: unknown, res: Response, changing = false) {
+  if (typeof password !== 'string' || !password) {
+    res.status(400).json({ error: '请输入主密码' })
     return
   }
-  const password = String(req.body?.password ?? '')
   if (Date.now() < retryAt) {
     const wait = Math.ceil((retryAt - Date.now()) / 1000)
     res
@@ -64,14 +61,51 @@ authRouter.post('/unlock', (req, res) => {
   const salt = Buffer.from(saltB64, 'base64')
   const key = deriveKey(password, salt)
   if (!verifyKey(verifier, key)) {
+    key.fill(0)
     failed++
     if (failed >= 5) retryAt = Date.now() + Math.min(60000, 1000 * 2 ** (failed - 5))
-    res.status(401).json({ error: '主密码错误' })
+    res.status(changing ? 403 : 401).json({ error: changing ? '当前主密码错误' : '主密码错误' })
     return
   }
   failed = retryAt = 0
-  const token = createSession(key)
-  res.json({ token })
+  return key
+}
+
+authRouter.post('/unlock', (req, res) => {
+  if (!isInitialized()) {
+    res.status(400).json({ error: '尚未初始化主密码' })
+    return
+  }
+  const key = authenticate(req.body?.password, res)
+  if (key) res.json({ token: createSession(key) })
+})
+
+authRouter.post('/change-password', requireUnlock, (req, res) => {
+  const { currentPassword, newPassword } = req.body ?? {}
+  if (typeof newPassword !== 'string' || !newPassword.trim()) {
+    res.status(400).json({ error: '新主密码不能为空' })
+    return
+  }
+  const current = authenticate(currentPassword, res, true)
+  if (!current) return
+  let next: Buffer | undefined
+  try {
+    if (currentPassword === newPassword) {
+      res.status(400).json({ error: '新主密码与当前主密码相同' })
+      return
+    }
+    const salt = generateSalt()
+    next = deriveKey(newPassword, salt)
+    rotateMasterKey.immediate(current, next, salt)
+  } catch {
+    res.status(500).json({ error: '未能完成加密，修改已撤销。请检查磁盘空间和账号库。' })
+    return
+  } finally {
+    current.fill(0)
+    next?.fill(0)
+  }
+  clearSession()
+  res.json({ ok: true })
 })
 
 /** 锁定：清除内存密钥 */
