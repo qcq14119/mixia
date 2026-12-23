@@ -597,6 +597,14 @@ export default function Workspace({ lock }: { lock: () => void }) {
                         }}
                       />
                       <Btn label="更多操作" i={Ellipsis} onClick={() => open('menu')} />
+                      <Btn
+                        i={Upload}
+                        label="导入账号"
+                        cls="importAccounts"
+                        onClick={() => open('import')}
+                      >
+                        <span>导入账号</span>
+                      </Btn>
                       {pr ? (
                         <Btn
                           label="关联已有账号"

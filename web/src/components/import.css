@@ -1,0 +1,301 @@
+.vault .folioTop .toolset .btn.importAccounts {
+  border: var(--hair);
+  color: var(--link);
+  background: var(--surface);
+}
+@media (max-width: 929px) {
+  .vault .folioTop .toolset .btn.importAccounts {
+    padding: 0;
+    width: 32px;
+  }
+  .vault .importAccounts span {
+    display: none;
+  }
+}
+@media (max-width: 365px) {
+  .vault .E .folioTop .toolset .btn {
+    width: 30px;
+  }
+  .vault .E .folioTop .toolset .new span {
+    display: none;
+  }
+}
+.legacy .importPanel {
+  --line-import: #e3e7ef;
+  --subtle: #f6f8fb;
+  --t: #172338;
+  --soft: #637086;
+  --link-import: #0865d2;
+  --warn: #975406;
+  --panel: white;
+  color: var(--t);
+  font-size: 14px;
+  line-height: 1.5;
+}
+.legacy.night .importPanel {
+  --line-import: #404754;
+  --subtle: #2b313d;
+  --t: #edf1f8;
+  --soft: #b1bccc;
+  --link-import: #86bdff;
+  --warn: #ffc37e;
+  --panel: #21252e;
+}
+.legacy .importDefaults {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px 23px;
+}
+.legacy .importDefaults > div {
+  min-width: 0;
+}
+.legacy .importDefaults > div > select {
+  flex: 1;
+  min-width: 0;
+}
+.legacy .importDefaults > div > button {
+  white-space: nowrap;
+}
+.legacy .importBar,
+.legacy .importBar label,
+.legacy .importBar button,
+.legacy .splitResult,
+.legacy .importGrid label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.legacy .importBar {
+  flex-wrap: wrap;
+  color: var(--soft);
+  font-size: 12px;
+  min-height: 28px;
+}
+.legacy .importBar strong,
+.legacy .splitBar label {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--t);
+}
+.legacy .importBar button,
+.legacy .importWarning button {
+  color: var(--link-import);
+  font-weight: 500;
+  padding: 4px;
+  white-space: nowrap;
+  border-radius: 6px;
+  font-size: 13px;
+}
+.legacy .importBar button:first-of-type {
+  margin-left: auto;
+}
+.legacy .importBar button:hover,
+.legacy .importWarning button:hover {
+  background: var(--subtle);
+}
+.legacy .importBar button:disabled {
+  opacity: 0.4;
+}
+.legacy .importPanel .importText {
+  width: 100%;
+  display: block;
+  padding: 12px 14px;
+  border: 1px dashed var(--line-import);
+  border-radius: 10px;
+  background: var(--subtle);
+  resize: vertical;
+  line-height: 1.65;
+  margin: 8px 0 13px;
+  font-family: Consolas, monospace;
+  font-size: 14px;
+  min-height: 80px;
+  outline: none;
+}
+.legacy .importPanel .importText:focus,
+.legacy .importPanel .importText.dragging {
+  border: 1px solid var(--link-import);
+}
+.legacy .splitBar select,
+.legacy .splitBar input,
+.legacy .importGrid select {
+  border: 1px solid var(--line-import);
+  padding: 6px 9px;
+  background: var(--panel);
+  border-radius: 8px;
+  color: var(--t);
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+}
+.legacy .splitBar input {
+  width: 125px;
+  cursor: text;
+}
+.legacy .splitResult {
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  font-variant-numeric: tabular-nums;
+}
+.legacy .splitResult code {
+  display: inline-block;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  color: var(--link-import);
+  font:
+    bold 14px Consolas,
+    monospace;
+  background: var(--subtle);
+  padding: 3px 7px;
+  border-radius: 5px;
+  white-space: pre-wrap;
+}
+.legacy .mappingBar {
+  margin: 17px 0 7px;
+  border-top: 1px solid var(--line-import);
+  padding-top: 12px;
+}
+.legacy .importWarning {
+  color: var(--warn);
+  font-size: 13px;
+  margin: 6px 0;
+}
+.legacy .importScrollHint {
+  display: none;
+}
+.legacy .importGrid {
+  overflow: auto;
+  border: 1px solid var(--line-import);
+  border-radius: 10px;
+  max-height: 39vh;
+}
+.legacy .importGrid table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  table-layout: fixed;
+  min-width: 100%;
+}
+.legacy .importGrid tr {
+  display: flex;
+  min-width: 100%;
+  width: max-content;
+}
+.legacy .importGrid thead {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+}
+.legacy .importGrid thead,
+.legacy .importGrid tbody {
+  display: grid;
+  min-width: 100%;
+  width: max-content;
+}
+.legacy .importGrid th,
+.legacy .importGrid td {
+  display: flex;
+  align-items: center;
+  flex: 1 0 167px;
+  padding: 6px 8px;
+  width: 167px;
+  min-width: 0;
+  border-left: 1px solid var(--line-import);
+  background: var(--panel);
+  white-space: nowrap;
+}
+.legacy .importGrid th {
+  background: var(--subtle);
+  font-size: 12px;
+  color: var(--soft);
+  font-weight: 500;
+}
+.legacy .importGrid td {
+  border-top: 1px solid var(--line-import);
+  padding: 4px 7px;
+}
+.legacy .importGrid :is(th, td):first-child {
+  flex: none;
+  width: 68px;
+  justify-content: center;
+  border-left: 0;
+  color: var(--soft);
+  font-size: 12px;
+}
+.legacy .importGrid .reviewRow td:first-child,
+.legacy .importGrid select.unmapped {
+  color: var(--warn);
+}
+.legacy .importGrid select {
+  width: 100%;
+  padding: 5px;
+}
+.legacy .importPanel .importGrid textarea {
+  field-sizing: content;
+  resize: none;
+  overflow-wrap: anywhere;
+  line-height: 1.5;
+  min-height: 32px;
+  font-family: Consolas, monospace;
+  background: transparent;
+  border: 1px solid transparent;
+  width: 100%;
+  font-size: 13px;
+  padding: 5px;
+  border-radius: 6px;
+  min-width: 0;
+}
+.legacy .importGrid textarea:not(:read-only):hover {
+  border-color: var(--line-import);
+}
+.legacy .importGrid input[type='checkbox'] {
+  accent-color: #096bdf;
+}
+.legacy .importHint {
+  font-size: 12px;
+  color: var(--soft);
+  align-self: center;
+}
+.legacy .pages {
+  margin-top: 6px;
+}
+@media (max-width: 700px) {
+  .legacy .importScrollHint {
+    display: block;
+    color: var(--soft);
+    font-size: 12px;
+    margin-bottom: 6px;
+  }
+  .legacy .importGrid :is(th, td):first-child {
+    width: 58px;
+    position: sticky;
+    left: 0;
+    box-shadow: 1px 0 var(--line-import);
+  }
+  .legacy .importGrid td,
+  .legacy .importGrid th {
+    width: 140px;
+    flex-basis: 140px;
+  }
+  .legacy .importDefaults {
+    grid-template-columns: 1fr;
+    gap: 7px;
+  }
+  .legacy .importHint {
+    display: none;
+  }
+  .legacy .importOverlay {
+    padding: 8px;
+  }
+  .legacy .importBar {
+    gap: 4px 7px;
+  }
+  .legacy .mappingBar > span {
+    display: none;
+  }
+  .legacy .importPanel {
+    max-height: 95dvh;
+  }
+  .legacy .importPanel .importText {
+    height: 100px;
+  }
+}

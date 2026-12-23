@@ -10,7 +10,7 @@ using System.Windows.Forms;
 [assembly: AssemblyTitle("密匣")]
 [assembly: AssemblyProduct("Mixia · 密匣")]
 [assembly: AssemblyDescription("个人账号与项目管理")]
-[assembly: AssemblyVersion("1.0.1.0")]
+[assembly: AssemblyVersion("1.0.2.0")]
 
 internal static class Mixia {
     [STAThread]
