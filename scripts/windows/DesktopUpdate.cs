@@ -3,6 +3,7 @@ using System.Diagnostics;
 using System.IO;
 using System.Net.Http;
 using System.Reflection;
+using System.Runtime.InteropServices;
 using System.Net;
 using System.Security.Cryptography;
 using System.Text.RegularExpressions;
@@ -77,14 +78,54 @@ internal static class DesktopUpdate {
         return Path.Combine(Path.GetDirectoryName(target), ".mixia-" + Guid.NewGuid().ToString("N") + ".tmp");
     }
 
+    [DllImport("shell32.dll", CharSet = CharSet.Unicode, ExactSpelling = true)]
+    private static extern void SHChangeNotify(int eventId, uint flags, string path, IntPtr unused);
+
+    private static void RefreshItem(string path, bool existed) {
+        const int SHCNE_CREATE = 2, SHCNE_UPDATEITEM = 0x2000;
+        const uint SHCNF_PATHW = 5, SHCNF_FLUSHNOWAIT = 0x2000;
+        SHChangeNotify(existed ? SHCNE_UPDATEITEM : SHCNE_CREATE,
+            SHCNF_PATHW | SHCNF_FLUSHNOWAIT, path, IntPtr.Zero);
+    }
+
+    private static string WriteShortcutIcon(string target) {
+        string config = new Portable(Portable.ProgramRoot(target)).Config;
+        Directory.CreateDirectory(config);
+        string icon = Path.Combine(config, "Mixia.ico");
+        string tmp = TemporaryFile(icon);
+        bool existed = File.Exists(icon);
+        try {
+            using (var source = Assembly.GetExecutingAssembly().GetManifestResourceStream("Mixia.ico")) {
+                if (source == null || source.Length == 0) throw new InvalidDataException();
+                using (var output = new FileStream(tmp, FileMode.CreateNew, FileAccess.Write))
+                    source.CopyTo(output);
+            }
+            if (existed) File.Replace(tmp, icon, null);
+            else File.Move(tmp, icon);
+        } finally { if (File.Exists(tmp)) File.Delete(tmp); }
+        RefreshItem(icon, existed);
+        return icon;
+    }
+
     internal static string CreateShortcut(string target, string desktop) {
         dynamic shell = Activator.CreateInstance(Type.GetTypeFromProgID("WScript.Shell"));
-        foreach (string name in new[] { "密匣.lnk", "密匣（便携版）.lnk" }) {
+        string[] names = { "密匣.lnk", "密匣（便携版）.lnk" };
+        // Repair the existing link first, even if the primary name is now free.
+        foreach (string name in names) {
+            string path = Path.Combine(desktop, name);
+            if (!File.Exists(path)) continue;
+            dynamic link = shell.CreateShortcut(path);
+            if (!String.Equals((string)link.TargetPath, target, StringComparison.OrdinalIgnoreCase)) continue;
+            link.IconLocation = WriteShortcutIcon(target) + ",0";
+            link.Save();
+            RefreshItem(path, true);
+            return "已更新桌面快捷方式「" + Path.GetFileNameWithoutExtension(name) + "」的图标。";
+        }
+        foreach (string name in names) {
             string path = Path.Combine(desktop, name);
             dynamic link = shell.CreateShortcut(path);
-            if (File.Exists(path)) {
-                if (String.Equals((string)link.TargetPath, target, StringComparison.OrdinalIgnoreCase))
-                    return "桌面快捷方式已存在。";
+            bool existed = File.Exists(path);
+            if (existed) {
                 if (File.Exists((string)link.TargetPath)) continue;
                 if (MessageBox.Show("是否修复已失效的快捷方式？\n" + path, "密匣",
                     MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) continue;
@@ -92,9 +133,10 @@ internal static class DesktopUpdate {
             }
             link.TargetPath = target;
             link.WorkingDirectory = Path.GetDirectoryName(target);
-            link.IconLocation = target + ",0";
+            link.IconLocation = WriteShortcutIcon(target) + ",0";
             link.Save();
-            return "已创建桌面快捷方式「" + Path.GetFileNameWithoutExtension(name) + "」。";
+            RefreshItem(path, existed);
+            return "已" + (existed ? "修复" : "创建") + "桌面快捷方式「" + Path.GetFileNameWithoutExtension(name) + "」。";
         }
         return "桌面已有其他同名快捷方式，未覆盖。";
     }
@@ -104,7 +146,7 @@ internal static class DesktopUpdate {
         try {
             message = CreateShortcut(Running, Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory));
         } catch {
-            message = "无法创建快捷方式，请检查桌面写入权限。";
+            message = "无法创建或修复快捷方式，请检查桌面和密匣配置目录的写入权限。";
         }
         MessageBox.Show(owner, message, "密匣");
     }

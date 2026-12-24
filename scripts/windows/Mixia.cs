@@ -12,8 +12,8 @@ using System.Windows.Forms;
 [assembly: AssemblyTitle("密匣")]
 [assembly: AssemblyProduct("Mixia · 密匣")]
 [assembly: AssemblyDescription("个人账号与项目管理")]
-[assembly: AssemblyVersion("1.2.2.0")]
-[assembly: AssemblyInformationalVersion("1.2.2")]
+[assembly: AssemblyVersion("1.2.3.0")]
+[assembly: AssemblyInformationalVersion("1.2.3")]
 
 internal static class Mixia {
     [STAThread]
