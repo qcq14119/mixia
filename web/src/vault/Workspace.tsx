@@ -527,10 +527,17 @@ export default function Workspace({
           <div className="native fusion">
             <aside className="side">
               <div className="between sideTop">
-                <div className="heading">
-                  <img src="/dt.ico" width="34" height="34" alt="" />
+                <button
+                  type="button"
+                  className="heading"
+                  aria-label="密匣设置"
+                  aria-haspopup="dialog"
+                  title="打开设置"
+                  onClick={() => open('settings')}
+                >
+                  <img src="/dt.ico" width="34" height="34" alt="" draggable={false} />
                   <strong>密匣</strong>
-                </div>
+                </button>
                 <Btn label="锁定" i={LockKeyhole} onClick={lock} />
               </div>
               <div className="sideScroll">{nav}</div>

@@ -251,6 +251,7 @@
   width: var(--btn);
   padding: 0;
 }
+.vault .heading:hover,
 .vault .btn:hover:not(:disabled),
 .vault .navitem:hover,
 .vault .menu button:hover,
@@ -342,6 +343,8 @@
   color: color-mix(in srgb, var(--color) 45%, white);
 }
 .vault .heading {
+  margin: -5px -8px;
+  padding: 5px 8px;
   gap: 10px;
   font-size: 1.2em;
   letter-spacing: 0.02em;

@@ -1,6 +1,6 @@
 {
   "name": "account-manager",
-  "version": "1.2.0",
+  "version": "1.2.1",
   "private": true,
   "description": "密匣 · 个人账号与自部署项目管理",
   "scripts": {

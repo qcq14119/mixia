@@ -44,11 +44,9 @@ export function SettingsPanel({ close, changed }: Props) {
             </Btn>
           )}
         </div>
-        <small>
-          {desktop
-            ? '更新只替换程序。移动密匣前请先从托盘退出，连同数据和配置一起移动整个文件夹。'
-            : '网页版请在部署端更新。若使用 Git 克隆，请先停止服务，再拉取更新并重新启动。'}
-        </small>
+        {!desktop && (
+          <small>网页版请在部署端更新。若使用 Git 克隆，请先停止服务，再拉取更新并重新启动。</small>
+        )}
       </div>
     </Modal>
   )
