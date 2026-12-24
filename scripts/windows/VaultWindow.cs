@@ -17,6 +17,7 @@ internal sealed class VaultWindow : Form {
         Text = "正在打开密匣…", ForeColor = Color.DimGray
     };
     private bool maximized, maintaining;
+    private readonly UpdateMonitor updates;
     private readonly CancellationTokenSource closing = new CancellationTokenSource();
     private static bool configured;
 
@@ -43,6 +44,7 @@ internal sealed class VaultWindow : Form {
         browser.Dock = DockStyle.Fill;
         Controls.Add(browser);
         Controls.Add(status);
+        updates = new UpdateMonitor(home, PublishUpdates);
         Shown += Initialize;
     }
 
@@ -79,6 +81,14 @@ internal sealed class VaultWindow : Form {
                     openData();
                     return;
                 }
+                if (e.Uri == url + "#auto-update-on" || e.Uri == url + "#auto-update-off") {
+                    bool enable = e.Uri == url + "#auto-update-on";
+                    BeginInvoke(new Action(delegate {
+                        if (!IsDisposed && !maintaining && !updates.SetEnabled(enable))
+                            MessageBox.Show(this, "无法保存自动检查偏好，请检查配置目录写入权限。", "设置");
+                    }));
+                    return;
+                }
                 if (e.Uri == url + "#create-shortcut" || e.Uri == url + "#check-for-updates") {
                     bool shortcut = e.Uri == url + "#create-shortcut";
                     BeginInvoke(new Action(delegate { Maintenance(shortcut); }));
@@ -95,7 +105,7 @@ internal sealed class VaultWindow : Form {
             };
             core.NavigationCompleted += delegate(object s, CoreWebView2NavigationCompletedEventArgs e) {
                 if (IsDisposed) return;
-                if (e.IsSuccess) { status.Hide(); browser.Focus(); }
+                if (e.IsSuccess) { status.Hide(); browser.Focus(); PublishUpdates(); }
                 else if (e.WebErrorStatus != CoreWebView2WebErrorStatus.OperationCanceled)
                     status.Text = "无法加载本地页面，请从托盘退出后重新打开。";
             };
@@ -104,22 +114,38 @@ internal sealed class VaultWindow : Form {
                 "Object.defineProperty(window,'__mixiaPreview',{value:" +
                 (Application.ProductVersion.Contains("preview") ? "true" : "false") + "});" +
                 "Object.defineProperty(window,'__mixiaBuild',{value:'" + Payload.Source + "'});");
-            if (!IsDisposed) core.Navigate(url);
+            if (!IsDisposed) {
+                core.Navigate(url);
+                updates.Start();
+            }
         } catch {
             if (!IsDisposed) BeginInvoke(fallback);
         }
     }
 
+    // Keep the native bridge one-way. Only a boolean and a parsed numeric version enter the page.
+    private async void PublishUpdates() {
+        if (IsDisposed || Disposing) return;
+        try {
+            var core = browser.CoreWebView2;
+            if (core == null || core.Source != url) return;
+            await core.ExecuteScriptAsync("window.__mixiaUpdates={enabled:" +
+                (updates.Enabled ? "true" : "false") + ",version:'" + updates.Available +
+                "'};window.dispatchEvent(new Event('mixia-updates'));");
+        } catch (Exception) { /* The page may be reloading after a lock. Navigation republishes state. */ }
+    }
+
     private async void Maintenance(bool shortcut) {
         if (maintaining || IsDisposed || !Visible) return;
         maintaining = true;
+        if (!shortcut) updates.Pause();
         try {
             if (shortcut) DesktopUpdate.Shortcut(this);
             else await DesktopUpdate.Check(this, delegate(string message) {
                 status.Text = message;
                 status.Show();
                 status.BringToFront();
-            }, closing.Token);
+            }, closing.Token, updates.Record);
         } catch (Exception error) {
             if (!IsDisposed && !closing.IsCancellationRequested) {
                 string message = "无法从 GitHub 获取更新，请检查网络或稍后再试。";
@@ -130,12 +156,18 @@ internal sealed class VaultWindow : Form {
             }
         } finally {
             maintaining = false;
-            if (!IsDisposed) status.Hide();
+            if (!IsDisposed) {
+                status.Hide();
+                if (!shortcut) updates.Start();
+            }
         }
     }
 
     protected override void Dispose(bool disposing) {
-        if (disposing && !IsDisposed) closing.Cancel();
+        if (disposing && !IsDisposed) {
+            closing.Cancel();
+            updates.Dispose();
+        }
         base.Dispose(disposing);
     }
 

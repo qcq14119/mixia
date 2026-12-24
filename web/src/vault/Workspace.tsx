@@ -55,6 +55,7 @@ import {
 import { ProjectDeadline } from './ProjectExpiry'
 import { Banner } from './Banner'
 import { SettingsPanel } from './SettingsPanel'
+import { useUpdateNotice } from './updates'
 
 type Panel =
   | 'link-account'
@@ -132,6 +133,8 @@ export default function Workspace({
   const [newPlatform, setNewPlatform] = useState<{ created?: (id: number) => void } | null>(null)
   const [panel, open] = useState<Panel>(null),
     [target, setTarget] = useState<Target>({ kind: 'project' })
+  const updates = useUpdateNotice()
+  const hasUpdate = !!updates?.version
   const [dark, theme] = useState(() => {
     try {
       return localStorage.getItem('am:theme') === 'dark'
@@ -532,10 +535,14 @@ export default function Workspace({
                   className="heading"
                   aria-label="密匣设置"
                   aria-haspopup="dialog"
-                  title="打开设置"
+                  title={hasUpdate ? '有新版本，打开设置查看' : '打开设置'}
+                  aria-description={hasUpdate ? '有新版本可用' : undefined}
                   onClick={() => open('settings')}
                 >
-                  <img src="/dt.ico" width="34" height="34" alt="" draggable={false} />
+                  <span className="settingsAvatar">
+                    <img src="/dt.ico" width="34" height="34" alt="" draggable={false} />
+                    {hasUpdate && <span className="updateDot" />}
+                  </span>
                   <strong>密匣</strong>
                 </button>
                 <Btn label="锁定" i={LockKeyhole} onClick={lock} />
@@ -850,6 +857,7 @@ export default function Workspace({
                 </Btn>
                 <Btn i={Settings} onClick={() => open('settings')}>
                   设置
+                  {hasUpdate && <span className="updateDot" role="img" aria-label="有新版本可用" />}
                 </Btn>
                 <Btn i={LockKeyhole} onClick={lock}>
                   锁定密匣
@@ -857,7 +865,7 @@ export default function Workspace({
               </div>
             </Modal>
           )}
-          {panel === 'settings' && <SettingsPanel close={close} changed={passwordChanged} />}
+          {panel === 'settings' && <SettingsPanel close={close} changed={passwordChanged} updates={updates} />}
           {panel === 'filter' && (
             <Filter
               page={page}

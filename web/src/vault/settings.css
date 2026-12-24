@@ -50,3 +50,55 @@
 .vault #change-master small {
   line-height: 1.65;
 }
+
+.vault .settingsAvatar {
+  display: inline-flex;
+  position: relative;
+}
+.vault .updateDot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--primary);
+}
+.vault .settingsAvatar .updateDot {
+  position: absolute;
+  top: 1px;
+  right: 0;
+  box-shadow: 0 0 0 2px var(--sidebg);
+}
+.vault .updateVersion {
+  margin-left: auto;
+  color: var(--link);
+  font-size: 0.9em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.vault .settingsRows .updateVersion + svg {
+  margin-left: 0;
+}
+.vault .updateSwitch {
+  margin-left: auto;
+  width: 36px;
+  height: 21px;
+  border-radius: 12px;
+  padding: 2px;
+  background: color-mix(in srgb, var(--ink) 30%, transparent);
+  transition: background-color var(--trans);
+}
+.vault .updateSwitch::before {
+  content: '';
+  display: block;
+  width: 17px;
+  height: 17px;
+  border-radius: 50%;
+  background: white;
+  box-shadow: 0 1px 3px #0003;
+  transition: transform var(--trans);
+}
+.vault [aria-checked='true'] .updateSwitch {
+  background: var(--primary);
+}
+.vault [aria-checked='true'] .updateSwitch::before {
+  transform: translateX(15px);
+}

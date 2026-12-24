@@ -1,13 +1,14 @@
 import { useState, type FormEvent } from 'react'
-import { ArrowUpRight, ChevronRight, Monitor, KeyRound, RefreshCw } from 'lucide-react'
+import { ArrowUpRight, ChevronRight, Monitor, KeyRound, RefreshCw, CalendarClock } from 'lucide-react'
 import { version } from '../../package.json'
 import { api, desktop } from '../api'
 import { Btn, Icon, Modal } from './ui'
+import type { UpdateState } from './updates'
 import './settings.css'
 
 type Props = { close: () => void; changed: () => void }
 
-export function SettingsPanel({ close, changed }: Props) {
+export function SettingsPanel({ close, changed, updates }: Props & { updates?: UpdateState }) {
   const [editing, edit] = useState(false)
   if (editing) return <PasswordPanel close={close} back={() => edit(false)} changed={changed} />
   const build = '__mixiaBuild' in window && typeof window.__mixiaBuild === 'string' ? window.__mixiaBuild : ''
@@ -35,8 +36,21 @@ export function SettingsPanel({ close, changed }: Props) {
                 创建桌面快捷方式 <Icon i={ChevronRight} />
               </Btn>
               <Btn i={RefreshCw} onClick={() => window.open('/#check-for-updates', '_blank', 'noopener,noreferrer')}>
-                检查更新 <Icon i={ChevronRight} />
+                检查更新
+                {updates?.version && <span className="updateVersion">v{updates.version} 可用</span>}
+                <Icon i={ChevronRight} />
               </Btn>
+              {updates && (
+                <Btn
+                  i={CalendarClock}
+                  role="switch"
+                  aria-checked={updates.enabled}
+                  onClick={() => window.open(updates.enabled ? '/#auto-update-off' : '/#auto-update-on', '_blank', 'noopener,noreferrer')}
+                >
+                  每天自动检查更新
+                  <span className="updateSwitch" aria-hidden="true" />
+                </Btn>
+              )}
             </>
           ) : (
             <Btn i={RefreshCw} onClick={() => window.open('https://github.com/qcq14119/mixia/releases/latest', '_blank', 'noopener,noreferrer')}>

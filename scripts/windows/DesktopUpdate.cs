@@ -18,8 +18,9 @@ internal static class DesktopUpdate {
     private static readonly string Running = Application.ExecutablePath;
     internal static string RestartPath;
 
-    private static Version Current {
-        get { return Assembly.GetExecutingAssembly().GetName().Version; }
+    private static Version installed;
+    internal static Version Current {
+        get { return installed ?? Assembly.GetExecutingAssembly().GetName().Version; }
     }
 
     internal static HttpClient Client() {
@@ -44,10 +45,13 @@ internal static class DesktopUpdate {
 
     // Read GitHub's public latest-release redirect without requiring a GitHub account or API quota.
     internal static async Task<Version> Latest(HttpClient client, CancellationToken cancel) {
-        using (var response = await client.GetAsync(Releases + "latest", HttpCompletionOption.ResponseHeadersRead, cancel)) {
-            if ((int)response.StatusCode != 302 && (int)response.StatusCode != 301)
-                throw new HttpRequestException();
-            return ParseLatest(response.Headers.Location);
+        using (var request = new HttpRequestMessage(HttpMethod.Get, Releases + "latest")) {
+            request.Headers.CacheControl = new System.Net.Http.Headers.CacheControlHeaderValue { NoCache = true };
+            using (var response = await client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancel)) {
+                if ((int)response.StatusCode != 302 && (int)response.StatusCode != 301)
+                    throw new HttpRequestException();
+                return ParseLatest(response.Headers.Location);
+            }
         }
     }
 
@@ -165,11 +169,12 @@ internal static class DesktopUpdate {
         File.Replace(tmp, target, backup);
     }
 
-    internal static async Task Check(Form owner, Action<string> status, CancellationToken cancel) {
+    internal static async Task Check(Form owner, Action<string> status, CancellationToken cancel, Action<Version> observed) {
         using (var client = Client()) {
             status("正在检查 GitHub 上的最新正式版…");
             var version = await Latest(client, cancel);
             cancel.ThrowIfCancellationRequested();
+            observed(version);
             if (version <= Current) {
                 MessageBox.Show(owner, "当前版本 v" + Current.ToString(3) + " 已是最新版本。", "检查更新");
                 return;
@@ -190,6 +195,8 @@ internal static class DesktopUpdate {
                 if (new Version(existing.FileMajorPart, existing.FileMinorPart, existing.FileBuildPart) >= version)
                     throw new InvalidDataException();
                 Replace(tmp, Running, digest, version);
+                installed = version;
+                observed(version);
             } finally { if (File.Exists(tmp)) File.Delete(tmp); }
             OfferRestart(owner, Running, "已更新到 v" + version + "，下次启动生效。");
         }
