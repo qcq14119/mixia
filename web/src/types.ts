@@ -1,7 +1,20 @@
 // 与后端 API 对应的类型定义
 
-export type Website = { label: string; url: string; index?: number }
+export type Website = { label: string; url: string; urls?: string[]; urlLabels?: string[]; index?: number }
+export type DirectoryOpenReason =
+  | 'remote'
+  | 'cross_platform'
+  | 'headless'
+  | 'not_found'
+  | 'not_directory'
+  | 'unavailable'
+export interface DirectoryOpenResult {
+  opened: boolean
+  path: string
+  reason?: DirectoryOpenReason
+}
 export type Service = Website & {
+  urls: string[]
   index: number
   account: string
   has_password: boolean
@@ -9,7 +22,10 @@ export type Service = Website & {
   kind: string
   location: string
 }
-export type ServiceInput = Omit<Service, 'index' | 'has_password'> & { password?: string }
+export type ServiceInput = Omit<Service, 'index' | 'has_password' | 'urls'> & {
+  urls?: string[]
+  password?: string
+}
 export interface Project {
   id: number
   name: string

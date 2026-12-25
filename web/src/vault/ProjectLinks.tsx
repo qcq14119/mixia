@@ -4,15 +4,48 @@ import {
   ChevronUp,
   ChevronRight,
   Folder,
+  FolderOpen,
   Pencil,
   Search,
   X,
   ArrowUpRight,
 } from 'lucide-react'
+import { useToast } from '../Toast'
 import type { Project, Service } from '../types'
-import { Btn, Icon, Modal, Visit, webAddress } from './ui'
+import {
+  Btn,
+  Icon,
+  Modal,
+  Visit,
+  addressCaption,
+  directoryPath,
+  serviceAddresses,
+  triggerDirectoryOpen,
+  webAddress,
+} from './ui'
 
-const matches = (s: Service, q: string) => (s.label + ' ' + s.url).toLowerCase().includes(q)
+type ExpandedEntry = {
+  serviceIndex: number
+  addrIndex: number
+  serviceName: string
+  label: string
+  url: string
+}
+
+function expandEntries(services: Service[]): ExpandedEntry[] {
+  return services.flatMap((s) =>
+    serviceAddresses(s).map((url, addrIndex) => ({
+      serviceIndex: s.index,
+      addrIndex,
+      serviceName: s.label,
+      label: addressCaption(s, addrIndex),
+      url,
+    })),
+  )
+}
+
+const matchesEntry = (e: ExpandedEntry, q: string) =>
+  (e.serviceName + ' ' + e.label + ' ' + e.url).toLowerCase().includes(q)
 type AccessProps = {
   projects: Project[]
   visit: (id: number) => void
@@ -20,17 +53,22 @@ type AccessProps = {
 }
 
 function ProjectMenu({ projects, visit, edit, close }: AccessProps & { close: () => void }) {
+  const toast = useToast()
   const [value, search] = useState('')
   const [expanded, setExpanded] = useState<number[]>([])
+  const [opening, setOpening] = useState<string | null>(null)
   const term = value.trim().toLowerCase()
   const groups = projects
-    .map((project) => ({
-      project,
-      links: project.name.toLowerCase().includes(term)
-        ? project.links
-        : project.links.filter((s) => matches(s, term)),
-    }))
-    .filter((row) => row.links.length || row.project.name.toLowerCase().includes(term))
+    .map((project) => {
+      const all = expandEntries(project.links)
+      return {
+        project,
+        entries: project.name.toLowerCase().includes(term)
+          ? all
+          : all.filter((e) => matchesEntry(e, term)),
+      }
+    })
+    .filter((row) => row.entries.length || row.project.name.toLowerCase().includes(term))
   const compact = groups.length > 1 && !term
   return (
     <Modal title={projects.length > 1 ? '关联项目' : '项目服务'} close={close}>
@@ -48,7 +86,7 @@ function ProjectMenu({ projects, visit, edit, close }: AccessProps & { close: ()
           {value && <Btn i={X} label="清空搜索" onClick={() => search('')} />}
         </div>
         <div className="scroll linkResults">
-          {groups.map(({ project, links }) => (
+          {groups.map(({ project, entries }) => (
             <div key={project.id} className="linkGroup">
               <div className="between">
                 <button
@@ -58,39 +96,77 @@ function ProjectMenu({ projects, visit, edit, close }: AccessProps & { close: ()
                 >
                   <Icon i={Folder} size={16} />
                   <strong className="truncate">{project.name}</strong>
-                  <small>{links.length} 个服务</small>
+                  <small>{project.links.length} 个服务</small>
                   <Icon i={ChevronRight} size={15} />
                 </button>
                 <Btn
                   i={Pencil}
-                  label={'编辑' + project.name + '网址'}
+                  label={'编辑' + project.name + '地址'}
                   size={15}
                   onClick={() => edit(project)}
                 />
               </div>
-              {(compact && !expanded.includes(project.id) ? links.slice(0, 2) : links).map((link) => {
-                const href = webAddress(link.url)
-                return (
-                  href && (
-                    <a
-                      className="quickSite"
-                      key={link.index}
-                      href={href}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      referrerPolicy="no-referrer"
-                      title={link.label + ' · ' + href}
-                    >
-                      <span className="text">
-                        <strong>{link.label}</strong>
-                        <small>{href.replace(/^https?:\/\//, '').replace(/\/$/, '')}</small>
-                      </span>
-                      <Icon i={ArrowUpRight} size={16} />
-                    </a>
+              {(compact && !expanded.includes(project.id) ? entries.slice(0, 2) : entries).map(
+                (entry) => {
+                  const itemKey = project.id + ':' + entry.serviceIndex + ':' + entry.addrIndex
+                  const dir = directoryPath(entry.url)
+                  const title = entry.serviceName === entry.label
+                    ? entry.label : entry.serviceName + ' · ' + entry.label
+                  if (dir) {
+                    return (
+                      <button
+                        type="button"
+                        className="quickSite"
+                        key={itemKey}
+                        disabled={opening === itemKey}
+                        title={title + ' · ' + dir}
+                        onClick={async () => {
+                          if (opening === itemKey) return
+                          setOpening(itemKey)
+                          try {
+                            await triggerDirectoryOpen(
+                              project,
+                              entry.serviceIndex,
+                              dir,
+                              toast,
+                              entry.addrIndex,
+                            )
+                          } finally {
+                            setOpening(null)
+                          }
+                        }}
+                      >
+                        <span className="text">
+                          <strong>{title}</strong>
+                          <small>{dir}</small>
+                        </span>
+                        <Icon i={FolderOpen} size={16} />
+                      </button>
+                    )
+                  }
+                  const href = webAddress(entry.url)
+                  return (
+                    href && (
+                      <a
+                        className="quickSite"
+                        key={itemKey}
+                        href={href}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        referrerPolicy="no-referrer"
+                        title={title + ' · ' + href}
+                      >
+                        <span className="text">
+                          <strong>{title}</strong>
+                          <small>{href.replace(/^https?:\/\//, '').replace(/\/$/, '')}</small>
+                        </span>
+                        <Icon i={ArrowUpRight} size={16} />
+                      </a>
+                    )
                   )
-                )
-              })}
-              {compact && links.length > 2 && (
+                },
+              )}
+              {compact && entries.length > 2 && (
                 <button
                   className="showServices"
                   aria-expanded={expanded.includes(project.id)}
@@ -104,8 +180,8 @@ function ProjectMenu({ projects, visit, edit, close }: AccessProps & { close: ()
                 >
                   <Icon i={expanded.includes(project.id) ? ChevronUp : ChevronDown} size={14} />
                   {expanded.includes(project.id)
-                    ? '收起服务'
-                    : '展开其余 ' + (links.length - 2) + ' 个服务'}
+                    ? '收起入口'
+                    : '展开其余 ' + (entries.length - 2) + ' 个入口'}
                 </button>
               )}
             </div>
@@ -149,23 +225,30 @@ export function QuickLinks({
   edit: () => void
 }) {
   const [show, setShow] = useState(false)
-  const links = project.links
+  const entries = expandEntries(project.links)
   const ordered = query
-    ? [...links.filter((l) => matches(l, query)), ...links.filter((l) => !matches(l, query))]
-    : links
-  const count = links.length
+    ? [...entries.filter((e) => matchesEntry(e, query)), ...entries.filter((e) => !matchesEntry(e, query))]
+    : entries
+  const count = entries.length
   if (!count) return null
   return (
     <>
       <div className="quickLinks">
-        {ordered.slice(0, 2).map((link) => (
-          <Visit key={link.index} label={link.label} url={link.url} />
+        {ordered.slice(0, 2).map((entry) => (
+          <Visit
+            key={entry.serviceIndex + ':' + entry.addrIndex}
+            project={project}
+            index={entry.serviceIndex}
+            addrIndex={entry.addrIndex}
+            label={entry.label}
+            url={entry.url}
+          />
         ))}
         <button
           className={'extraLinks' + (count === 2 ? ' narrowOnly' : count === 1 ? ' phoneOnly' : '')}
           aria-haspopup="dialog"
-          aria-label={'查看' + project.name + '的全部 ' + count + ' 个服务'}
-          title={'全部 ' + count + ' 个服务'}
+          aria-label={'查看' + project.name + '的全部 ' + count + ' 个入口'}
+          title={'全部 ' + count + ' 个入口'}
           onClick={() => setShow(true)}
         >
           <span>+{Math.max(count - 2, 0)}</span>

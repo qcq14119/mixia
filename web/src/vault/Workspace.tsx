@@ -37,7 +37,7 @@ import AccountForm from '../components/AccountForm'
 import ImportDialog from '../components/ImportDialog'
 import ExportDialog from '../components/ExportDialog'
 import PlatformManager from '../components/PlatformManager'
-import { Btn, Icon, Modal, cn } from './ui'
+import { Btn, Icon, Modal, cn, serviceAddresses } from './ui'
 import { PlatformEditor } from './PlatformEditor'
 import { ProjectEditor, Sites, linksFor, DirectoryRow, type Target, type Entry } from './Directory'
 import { Row, Detail } from './Account'
@@ -83,7 +83,9 @@ function loadFolds(): number[] {
   return []
 }
 function searchable(x: Entry) {
-  return [x.name, ...linksFor(x).flatMap((l) => [l.url, l.label])].join(' ').toLowerCase()
+  return [x.name, ...linksFor(x).flatMap((l) => [l.label, ...(l.urlLabels ?? []), ...serviceAddresses(l)])]
+    .join(' ')
+    .toLowerCase()
 }
 export default function Workspace({
   lock,
@@ -564,8 +566,8 @@ export default function Workspace({
                       serviceView
                         ? '搜索服务、地址、部署位置或账号'
                         : directory
-                          ? '搜索' + noun + '或网址'
-                          : '搜索账号、平台、项目或网址'
+                          ? '搜索' + noun + (page === 'projects' ? '、网址或路径' : '或网址')
+                          : '搜索账号、平台、项目或地址'
                     }
                     onChange={(e) => {
                       query(e.target.value)

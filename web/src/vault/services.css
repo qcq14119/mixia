@@ -78,6 +78,10 @@
   color: light-dark(#7951c5, #b899fa);
   background: #8962d81c;
 }
+.vault .svcBadge[data-kind='本地目录'] {
+  color: var(--warm);
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+}
 .vault .svcTools {
   display: flex;
   align-items: center;
@@ -97,6 +101,52 @@
 }
 .vault .svcHeading h4 {
   margin-bottom: 4px;
+}
+.vault .svcAddrHead label {
+  display: inline;
+  font-size: 1em;
+}
+.vault .addServiceAddr {
+  color: var(--link);
+  font-size: 0.94em;
+  font-weight: 550;
+  padding: 2px 8px;
+  gap: 4px;
+}
+.vault .addServiceAddr:hover:not(:disabled) {
+  background: var(--tint);
+}
+.vault .svcAddrList {
+  display: grid;
+  gap: 8px;
+}
+.vault .svcAddrList .svcAddrName {
+  flex: 0 0 30%;
+  min-width: 104px;
+}
+.vault .svcAddrValue {
+  flex: 1;
+}
+.vault dialog:has(#sites) {
+  width: min(680px, 95vw);
+}
+.vault .sites .addressLine {
+  display: grid;
+  grid-template-columns: 1fr 1fr 2fr auto;
+  gap: 8px;
+}
+.vault .sites .addressLine .addressName {
+  width: 100%;
+  max-width: none;
+}
+@media (max-width: 600px) {
+  .vault .sites .addressLine {
+    grid-template-columns: 1fr 1fr auto;
+  }
+  .vault .sites .addressValue {
+    grid-row: 2;
+    grid-column: 1 / -1;
+  }
 }
 .vault .formgrid .clearServicePass {
   display: flex;
@@ -312,6 +362,8 @@
 }
 .vault .quickSite {
   display: flex;
+  width: 100%;
+  text-align: left;
   align-items: center;
   gap: 12px;
   border-radius: var(--rad);

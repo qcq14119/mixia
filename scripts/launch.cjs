@@ -54,6 +54,9 @@ for (const dir of ['server', 'web']) {
 }
 process.env.NODE_ENV = 'production'
 process.env.HOST = '127.0.0.1'
+if (process.platform === 'win32' && process.argv.includes('--open')) {
+  process.env.MIXIA_LOCAL_OPEN ??= '1'
+}
 function start() {
   const url = 'http://localhost:' + (process.env.PORT || 7330)
   console.log('[密匣] ' + url + '  保留此窗口，按 Ctrl+C 停止。')

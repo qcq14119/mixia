@@ -2,6 +2,7 @@ import type {
   Account,
   AccountInput,
   CustomImportFormat,
+  DirectoryOpenResult,
   ExportFormat,
   ImportPreviewResponse,
   Platform,
@@ -137,6 +138,11 @@ export const api = {
     request<{ password: string }>(
       '/projects/' + project.id + '/services/' + index + '/password?revision=' + project.revision,
     ),
+  openServiceDirectory: (project: Project, index: number, addrIndex = 0) =>
+    request<DirectoryOpenResult>('/projects/' + project.id + '/services/' + index + '/open', {
+      method: 'POST',
+      body: { revision: project.revision, addrIndex },
+    }),
   saveService: (project: Project, index: number | null, service: ServiceInput) =>
     request<{ ok: boolean }>('/projects/' + project.id + '/services', {
       method: 'PATCH',

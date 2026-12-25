@@ -1,6 +1,9 @@
-import React, { useRef, useLayoutEffect } from 'react'
-import { Globe2, ArrowUpRight, X, type LucideIcon, type LucideProps } from 'lucide-react'
-import type { Platform } from '../types'
+import React, { useRef, useLayoutEffect, useState } from 'react'
+import { Globe2, FolderOpen, ArrowUpRight, X, type LucideIcon, type LucideProps } from 'lucide-react'
+import { api } from '../api'
+import { useToast } from '../Toast'
+import type { Platform, Project } from '../types'
+import { copyText } from '../utils'
 import { platformAvatar, resolveBrand } from './platforms'
 export const cn = (...s: unknown[]) => s.filter(Boolean).join(' ')
 export function Icon({ i: I, size = 17, ...props }: LucideProps & { i: LucideIcon }) {
@@ -165,33 +168,215 @@ export function Modal({
     </dialog>
   )
 }
+function unwrapQuotes(raw: string): string {
+  const t = raw.trim()
+  if (
+    t.length >= 2 &&
+    ((t.startsWith('"') && t.endsWith('"')) || (t.startsWith("'") && t.endsWith("'")))
+  ) {
+    return t.slice(1, -1).trim()
+  }
+  return t
+}
+
+export function directoryPath(value?: string | null): string {
+  if (!value) return ''
+  let text = unwrapQuotes(value)
+  if (!text || text.length > 4096 || /[\u0000-\u001f\u007f]/.test(text)) return ''
+
+  if (/^file:\/\//i.test(text)) {
+    try {
+      const u = new URL(text)
+      if (u.protocol !== 'file:' || (u.hostname && u.hostname.toLowerCase() !== 'localhost'))
+        return ''
+      const decoded = decodeURIComponent(u.pathname)
+      if (/[\u0000-\u001f\u007f]/.test(decoded)) return ''
+      text = /^\/[a-zA-Z]:(?:\/|$)/.test(decoded) ? decoded.slice(1) : decoded
+    } catch {
+      return ''
+    }
+  }
+
+  if (/^[a-zA-Z]:[\\/]/.test(text)) {
+    const drive = text[0].toUpperCase() + ':'
+    const rest = text.slice(2)
+    if (/[<>:"|?*]/.test(rest)) return ''
+    const parts: string[] = []
+    for (const seg of rest.split(/[\\/]+/)) {
+      if (!seg || seg === '.') continue
+      if (seg === '..') {
+        parts.pop()
+        continue
+      }
+      if (/[. ]$/.test(seg)) return ''
+      parts.push(seg)
+    }
+    return parts.length ? `${drive}\\${parts.join('\\')}` : `${drive}\\`
+  }
+
+  if (/^\/(?!\/)/.test(text) || /^~(?:\/|$)/.test(text)) {
+    if (text.includes('\\')) return ''
+    const home = text.startsWith('~')
+    const rest = text.slice(1)
+    const parts: string[] = []
+    for (const seg of rest.split(/\/+/)) {
+      if (!seg || seg === '.') continue
+      if (seg === '..') {
+        if (home && !parts.length) return ''
+        parts.pop()
+        continue
+      }
+      parts.push(seg)
+    }
+    if (home) return parts.length ? `~/${parts.join('/')}` : '~'
+    return parts.length ? `/${parts.join('/')}` : '/'
+  }
+
+  return ''
+}
+
+export function isDirectoryPath(value?: string | null): boolean {
+  return !!directoryPath(value)
+}
+
 export function webAddress(value?: string | null) {
   const text = value?.trim()
   if (
     !text ||
+    /^[/.~\\]/.test(text) ||
     (/^[a-z][a-z0-9+.-]*:(?![0-9])/i.test(text) && !/^https?:\/\//i.test(text)) ||
     /[\s\\]/.test(text)
   )
     return ''
+  const explicit = /^https?:\/\//i.test(text)
   try {
-    const url = new URL(/^https?:\/\//i.test(text) ? text : 'https://' + text)
+    const url = new URL(explicit ? text : 'https://' + text)
     if (!['https:', 'http:'].includes(url.protocol) || url.username || url.password) return ''
     return url.href
   } catch {
     return ''
   }
 }
+
+export function projectAddress(value?: string | null): string {
+  return directoryPath(value) || webAddress(value)
+}
+
+export function serviceAddresses(s: { url: string; urls?: string[] }): string[] {
+  return s.urls?.length ? s.urls : [s.url]
+}
+
+// Preserve the familiar service title for single links. Multiple destinations need
+// distinct captions, even when two deployments share a hostname.
+export function addressCaption(service: Project['links'][number], index: number) {
+  const urls = serviceAddresses(service)
+  const custom = service.urlLabels?.[index]
+  if (custom) return custom
+  if (urls.length === 1) return service.label
+  const captions = urls.map((value) => {
+    const dir = directoryPath(value)
+    if (dir) return dir.replace(/[\\/]+$/, '').split(/[\\/]/).pop() || dir
+    const url = webAddress(value)
+    return url ? new URL(url).host : value
+  })
+  const caption = captions[index]
+  return captions.indexOf(caption) === captions.lastIndexOf(caption)
+    ? caption
+    : caption + ' · ' + (index + 1)
+}
+
+export function displayAddress(value: string): string {
+  const dir = directoryPath(value)
+  if (dir) return dir
+  return value.replace(/^https?:\/\//, '').replace(/\/$/, '')
+}
+
+export async function triggerDirectoryOpen(
+  project: Project | undefined,
+  index: number | undefined,
+  path: string,
+  toast: ReturnType<typeof useToast>,
+  addrIndex = 0,
+) {
+  if (!project || index === undefined) {
+    if (await copyText(path)) toast.success('已复制目录路径')
+    else toast.info('目录路径：' + path)
+    return
+  }
+  try {
+    const res = await api.openServiceDirectory(project, index, addrIndex)
+    if (res.opened) {
+      toast.success('已请求打开本地目录')
+      return
+    }
+    if (res.reason === 'not_directory') {
+      toast.error('该路径不是文件夹，请检查路径设置')
+      return
+    }
+    const target = res.path || path
+    const copied = await copyText(target)
+    if (res.reason === 'not_found') {
+      if (copied) toast.info('未在本机找到该目录，已复制路径')
+      else toast.error('未在本机找到该目录：' + target)
+    } else if (copied) {
+      toast.success('当前环境无法直接打开目录，已复制路径')
+    } else {
+      toast.info('目录路径：' + target)
+    }
+  } catch (e) {
+    toast.error(e instanceof Error ? e.message : '打开目录失败')
+  }
+}
+
 export function Visit({
   url,
   label,
+  project,
+  index,
+  addrIndex = 0,
   icon = false,
   small = false,
 }: {
   url?: string | null
   label: string
+  project?: Project
+  index?: number
+  addrIndex?: number
   icon?: boolean
   small?: boolean
 }) {
+  const toast = useToast()
+  const [busy, setBusy] = useState(false)
+  const dir = directoryPath(url)
+  if (dir) {
+    const base = dir.replace(/[\\/]+$/, '').split(/[\\/]/).pop() || dir
+    return (
+      <button
+        type="button"
+        disabled={busy}
+        className={cn('visit', icon && 'justIcon', small && 'subtleLink')}
+        title={label + ' · ' + dir}
+        aria-label={'打开目录 ' + (label || dir)}
+        onClick={async () => {
+          if (busy) return
+          setBusy(true)
+          try {
+            await triggerDirectoryOpen(project, index, dir, toast, addrIndex)
+          } finally {
+            setBusy(false)
+          }
+        }}
+      >
+        {!icon && (
+          <>
+            {small && <Icon i={FolderOpen} size={15} />}
+            <span className="truncate">{small ? base : label}</span>
+          </>
+        )}
+        <Icon i={FolderOpen} size={icon ? 17 : 14} />
+      </button>
+    )
+  }
   const href = webAddress(url)
   if (!href) return null
   const host = new URL(href).host.replace(/^www\./, '')

@@ -17,6 +17,7 @@ import {
   Trash2,
   Plus,
   Link2,
+  FolderOpen,
   UserRound,
   MapPin,
   Search,
@@ -25,7 +26,17 @@ import { api } from '../api'
 import { copyText } from '../utils'
 import { useToast } from '../Toast'
 import type { Project, Service } from '../types'
-import { Btn, Icon, Modal, Visit, webAddress } from './ui'
+import {
+  Btn,
+  Icon,
+  Modal,
+  Visit,
+  addressCaption,
+  displayAddress,
+  isDirectoryPath,
+  projectAddress,
+  serviceAddresses,
+} from './ui'
 import { Field, CopyButton } from './Account'
 import './services.css'
 
@@ -37,11 +48,14 @@ const kinds = [
   ['数据库', Database],
   ['运维工具', Server],
   ['监控', ShieldCheck],
+  ['本地目录', FolderOpen],
 ] as const
-function Badge({ kind }: { kind: string }) {
+function Badge({ kind, url, urls }: { kind: string; url?: string; urls?: string[] }) {
+  const list = urls?.length ? urls : url ? [url] : []
+  const local = list.length > 0 && list.every((u) => isDirectoryPath(u))
   return (
-    <span className="svcBadge" data-kind={kind}>
-      <Icon i={kinds.find(([name]) => kind === name)?.[1] ?? Globe2} size={20} />
+    <span className="svcBadge" data-kind={kind || (local ? '本地目录' : '')}>
+      <Icon i={kinds.find(([name]) => kind === name)?.[1] ?? (local ? FolderOpen : Globe2)} size={20} />
     </span>
   )
 }
@@ -122,61 +136,91 @@ export function ServiceList({
   add: () => void
 }) {
   const rows = project.links.filter((s) =>
-    [s.label, s.url, s.kind, s.location, s.account, s.note].join(' ').toLowerCase().includes(query),
+    [s.label, ...(s.urlLabels ?? []), ...serviceAddresses(s), s.kind, s.location, s.account, s.note]
+      .join(' ')
+      .toLowerCase()
+      .includes(query),
   )
   if (!rows.length)
     return (
       <div className="empty">
         <Icon i={query ? Search : Boxes} size={30} />
         <h3>{query ? '没有匹配的服务' : '还没有服务'}</h3>
-        {!query && <p>从一个管理面板、网站或 API 地址开始，登录信息选填。</p>}
+        {!query && <p>从一个管理面板、网站地址或本地项目目录开始，登录信息选填。</p>}
         <Btn i={query ? Search : Plus} cls="outline" onClick={query ? clear : add}>
           {query ? '清空搜索' : '新增服务'}
         </Btn>
       </div>
     )
   const compact = !project.links.some(
-    (s) => s.kind || s.location || s.note || s.account || s.has_password,
+    (s) =>
+      s.kind ||
+      s.location ||
+      s.note ||
+      s.account ||
+      s.has_password ||
+      serviceAddresses(s).length > 1,
   )
+  const maxVisits = Math.min(3, Math.max(1, ...rows.map((s) => serviceAddresses(s).length)))
+  const listStyle =
+    maxVisits > 1
+      ? ({ '--svc-tools': 116 + (maxVisits - 1) * 36 + 'px' } as React.CSSProperties)
+      : undefined
   return (
-    <div className={compact ? 'folioGroup serviceList linkOnly' : 'folioGroup serviceList'}>
+    <div
+      className={compact ? 'folioGroup serviceList linkOnly' : 'folioGroup serviceList'}
+      style={listStyle}
+    >
       <div className="svcHeader">
         <span>服务与地址</span>
         <span>部署与备注</span>
         <span>登录账号</span>
       </div>
-      {rows.map((s) => (
-        <article className="svcRow" key={project.revision + ':' + s.index}>
-          <button className="svcOpen" onClick={() => open(s)}>
-            <span className="svcName">
-              <Badge kind={s.kind} />
-              <span className="text">
-                <strong>{s.label}</strong>
-                <small>{s.url.replace(/^https?:\/\//, '').replace(/\/$/, '')}</small>
+      {rows.map((s) => {
+        const urls = serviceAddresses(s)
+        return (
+          <article className="svcRow" key={project.revision + ':' + s.index}>
+            <button className="svcOpen" onClick={() => open(s)}>
+              <span className="svcName">
+                <Badge kind={s.kind} urls={urls} />
+                <span className="text">
+                  <strong>{s.label}</strong>
+                  <small>{urls.map((url, i) => s.urlLabels?.[i] || displayAddress(url)).join('  ·  ')}</small>
+                </span>
               </span>
-            </span>
-            <span className="text svcWhere">
-              <span>{s.location || s.kind}</span>
-              {s.note && <small>{s.note}</small>}
-            </span>
-            <span className="svcAccount truncate">{s.account}</span>
-          </button>
-          <div className="svcTools">
-            {compact && (
-              <button className="addServiceInfo" onClick={() => open(s, true)}>
-                补充部署与登录信息
-              </button>
-            )}
-            <Visit url={s.url} label={s.label} icon />
-            {s.has_password ? (
-              <Secret project={project} item={s} quick />
-            ) : (
-              <Btn i={Pencil} label="补充服务信息" onClick={() => open(s, true)} />
-            )}
-            <Btn i={ChevronRight} size={16} label={'查看' + s.label + '详情'} onClick={() => open(s)} />
-          </div>
-        </article>
-      ))}
+              <span className="text svcWhere">
+                <span>{s.location || s.kind}</span>
+                {s.note && <small>{s.note}</small>}
+              </span>
+              <span className="svcAccount truncate">{s.account}</span>
+            </button>
+            <div className="svcTools">
+              {compact && (
+                <button className="addServiceInfo" onClick={() => open(s, true)}>
+                  补充部署与登录信息
+                </button>
+              )}
+              {urls.slice(0, 3).map((u, addrIdx) => (
+                <Visit
+                  key={addrIdx}
+                  project={project}
+                  index={s.index}
+                  addrIndex={addrIdx}
+                  url={u}
+                  label={addressCaption(s, addrIdx)}
+                  icon
+                />
+              ))}
+              {s.has_password ? (
+                <Secret project={project} item={s} quick />
+              ) : (
+                <Btn i={Pencil} label="补充服务信息" onClick={() => open(s, true)} />
+              )}
+              <Btn i={ChevronRight} size={16} label={'查看' + s.label + '详情'} onClick={() => open(s)} />
+            </div>
+          </article>
+        )
+      })}
     </div>
   )
 }
@@ -194,9 +238,12 @@ export function ServicePanel({
   close: () => void
   changed: () => void
 }) {
+  const initialAddresses = (item ? serviceAddresses(item) : ['']).map((url, index) => ({
+    url, name: item?.urlLabels?.[index] ?? '',
+  }))
   const [edit, setEdit] = useState(editing || !item)
   const [label, setLabel] = useState(item?.label ?? ''),
-    [address, setAddress] = useState(item?.url ?? '')
+    [addresses, setAddresses] = useState(initialAddresses)
   const [kind, setKind] = useState(item?.kind ?? ''),
     [location, setLocation] = useState(item?.location ?? '')
   const [account, setAccount] = useState(item?.account ?? ''),
@@ -207,9 +254,12 @@ export function ServicePanel({
     [busy, wait] = useState(false),
     [error, warn] = useState('')
   const toast = useToast()
+  const sameAddresses =
+    addresses.length === initialAddresses.length &&
+    addresses.every((v, idx) => v.url === initialAddresses[idx].url && v.name === initialAddresses[idx].name)
   const dirty =
     label !== (item?.label ?? '') ||
-    address !== (item?.url ?? '') ||
+    !sameAddresses ||
     kind !== (item?.kind ?? '') ||
     location !== (item?.location ?? '') ||
     account !== (item?.account ?? '') ||
@@ -221,8 +271,20 @@ export function ServicePanel({
   }
   async function save(remove = false) {
     if (busy) return
-    const url = webAddress(address)
-    if (!remove && !url) return warn('请填写有效的 HTTP 或 HTTPS 服务地址，不要在网址中包含账号密码。')
+    const urls: string[] = []
+    const urlLabels: string[] = []
+    if (!remove) {
+      for (const [i, entry] of addresses.entries()) {
+        const name = entry.name.trim()
+        if (!entry.url.trim() && !name) continue
+        const url = projectAddress(entry.url)
+        if (!url) return warn(`第 ${i + 1} 条地址无效，请填写网址或完整的本地目录路径。`)
+        if (urls.includes(url)) return warn(`第 ${i + 1} 条地址重复，请修改或移除。`)
+        urls.push(url)
+        urlLabels.push(name)
+      }
+      if (!urls.length) return warn('请填写至少一条服务地址。')
+    }
     if (remove && !window.confirm('删除此服务及其独立账密？关联的平台账号不会受到影响。')) return
     wait(true)
     try {
@@ -230,7 +292,9 @@ export function ServicePanel({
       else
         await api.saveService(project, item?.index ?? null, {
           label,
-          url,
+          url: urls[0],
+          urls,
+          urlLabels,
           kind,
           location,
           account,
@@ -245,7 +309,10 @@ export function ServicePanel({
       wait(false)
     }
   }
-  if (!edit && item)
+  if (!edit && item) {
+    const itemUrls = serviceAddresses(item)
+    const allLocal = itemUrls.every((u) => isDirectoryPath(u))
+    const multi = itemUrls.length > 1
     return (
       <Modal
         drawer
@@ -264,25 +331,40 @@ export function ServicePanel({
         }
       >
         <div className="identity">
-          <Badge kind={item.kind} />
+          <Badge kind={item.kind} urls={itemUrls} />
           <div>
             <h2>{item.label}</h2>
             <span>
               {project.name}
-              {item.kind ? ' · ' + item.kind : ''}
+              {item.kind ? ' · ' + item.kind : allLocal ? ' · 本地目录' : ''}
             </span>
           </div>
         </div>
         <div className="surface fields">
-          <div className="credential">
-            <Icon i={Link2} />
-            <div>
-              <small>服务地址</small>
-              <span className="value">{item.url}</span>
-            </div>
-            <Visit url={item.url} label={item.label} icon />
-            <CopyButton value={item.url} label="服务地址" />
-          </div>
+          {itemUrls.map((u, addrIdx) => {
+            const local = isDirectoryPath(u)
+            const addrLabel = multi || item.urlLabels?.[addrIdx]
+              ? addressCaption(item, addrIdx)
+              : local ? '本地路径' : '服务地址'
+            return (
+              <div className="credential" key={addrIdx}>
+                <Icon i={local ? FolderOpen : Link2} />
+                <div>
+                  <small>{addrLabel}</small>
+                  <span className="value">{u}</span>
+                </div>
+                <Visit
+                  project={project}
+                  index={item.index}
+                  addrIndex={addrIdx}
+                  url={u}
+                  label={addrLabel}
+                  icon
+                />
+                <CopyButton value={u} label={addrLabel} />
+              </div>
+            )
+          })}
           <Field icon={MapPin} label="部署位置" value={item.location} />
         </div>
         <h4 className="subheading">登录信息</h4>
@@ -308,6 +390,7 @@ export function ServicePanel({
         )}
       </Modal>
     )
+  }
   return (
     <Modal
       drawer
@@ -353,17 +436,67 @@ export function ServicePanel({
             ))}
           </select>
         </label>
-        <label className="full">
-          服务地址
-          <input
-            required
-            inputMode="url"
-            placeholder="https://panel.example.com:8443"
-            maxLength={4096}
-            value={address}
-            onChange={(e) => setAddress(e.target.value)}
-          />
-        </label>
+        <div className="single full">
+          <div className="between svcAddrHead">
+            <label htmlFor="svcAddr0">服务地址</label>
+            <button
+              type="button"
+              className="addServiceAddr"
+              disabled={addresses.length >= 10}
+              onClick={() => {
+                setAddresses([...addresses, { url: '', name: '' }])
+                warn('')
+              }}
+            >
+              <Icon i={Plus} size={14} />
+              添加地址
+            </button>
+          </div>
+          <div className="svcAddrList">
+            {addresses.map((addr, idx) => (
+              <div className="inline svcAddrRow" key={idx}>
+                <input
+                  className="svcAddrName"
+                  aria-label={'地址名称 ' + (idx + 1)}
+                  placeholder="名称（选填）"
+                  maxLength={80}
+                  value={addr.name}
+                  onChange={(e) => {
+                    const next = [...addresses]
+                    next[idx] = { ...addr, name: e.target.value }
+                    setAddresses(next)
+                    warn('')
+                  }}
+                />
+                <input
+                  className="svcAddrValue"
+                  id={'svcAddr' + idx}
+                  required={idx === 0 && addresses.every((x) => !x.url.trim())}
+                  aria-label={'服务地址 ' + (idx + 1)}
+                  placeholder="网址或本地目录"
+                  maxLength={4096}
+                  value={addr.url}
+                  onChange={(e) => {
+                    const next = [...addresses]
+                    next[idx] = { ...addr, url: e.target.value }
+                    setAddresses(next)
+                    warn('')
+                  }}
+                />
+                {addresses.length > 1 && (
+                  <Btn
+                    i={Trash2}
+                    label={'移除地址 ' + (idx + 1)}
+                    onClick={() => {
+                      setAddresses(addresses.filter((_, n) => n !== idx))
+                      warn('')
+                    }}
+                  />
+                )}
+              </div>
+            ))}
+          </div>
+        </div>
         <label className="full">
           部署位置
           <input

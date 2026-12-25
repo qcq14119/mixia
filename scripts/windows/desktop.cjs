@@ -7,6 +7,7 @@ claimVault(process.env.DB_PATH, run, () => {
 })
 
 function run() {
+  process.env.MIXIA_LOCAL_OPEN = '1'
   const { server } = require('./server/dist/index.js')
   const { db } = require('./server/dist/db.js')
   const { clearSession, isUnlocked, configureTimeout } = require('./server/dist/session.js')

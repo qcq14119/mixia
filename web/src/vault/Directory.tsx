@@ -19,7 +19,7 @@ import {
 } from 'lucide-react'
 import { api } from '../api'
 import type { Project, Platform, Website } from '../types'
-import { Btn, Icon, Modal, Brand, Visit, webAddress, cn } from './ui'
+import { Btn, Icon, Modal, Brand, Visit, projectAddress, cn } from './ui'
 import { useToast } from '../Toast'
 
 export type Entry = Project | Platform
@@ -47,7 +47,13 @@ export function Sites({
         <b>{compact ? (platform ? '平台' : entry.name) : label}</b>
       </div>
       {links.map((l, i) => (
-        <Visit key={i} {...l} small={platform} />
+        <Visit
+          key={i}
+          {...l}
+          project={'links' in entry ? entry : undefined}
+          index={l.index}
+          small={platform}
+        />
       ))}
       <Btn
         i={links.length ? Pencil : Plus}
@@ -145,9 +151,9 @@ export function ProjectEditor({
   const [links, change] = useState<Website[]>(() =>
     entry && linksFor(entry).length ? linksFor(entry) : [{ label: '', url: '' }],
   )
-  function set(i: number, key: keyof Website, value: string) {
+  function set(i: number, key: 'label' | 'url' | 'urlLabels', value: string) {
     warn('')
-    change(links.map((l, n) => (n === i ? { ...l, [key]: value } : l)))
+    change(links.map((l, n) => (n === i ? { ...l, [key]: key === 'urlLabels' ? [value] : value } : l)))
   }
   async function save(remove: boolean) {
     if (busy) return
@@ -161,12 +167,20 @@ export function ProjectEditor({
     )
       return
     const data = links
-      .filter((l) => l.url.trim() || l.label.trim())
-      .map((l) => ({ index: l.index, url: webAddress(l.url), label: l.label.trim() }))
+      .filter((l) => l.url.trim() || l.label.trim() || l.urlLabels?.[0]?.trim())
+      .map((l) => ({
+        index: l.index,
+        url: projectAddress(l.url),
+        label: l.label.trim(),
+        urlLabels: [l.urlLabels?.[0]?.trim() ?? ''],
+      }))
     if (!remove) {
       if (!name.trim()) return warn('请填写项目名称')
       if (expiry.trim() && (expiresAt ?? 0) <= 0) return setExpiryInvalid(true)
-      if (data.some((l) => !l.url)) return warn('请检查网址，仅支持不含登录凭证的 HTTP 或 HTTPS 地址')
+      if (data.some((l) => l.index !== undefined && entry?.links[l.index]?.urls?.slice(1).includes(l.url)))
+        return warn('主地址与已有的附加地址重复，请在「编辑服务」中调整')
+      if (data.some((l) => !l.url))
+        return warn('请检查地址，支持不含登录凭证的 HTTP / HTTPS 网址，或完整的本地目录路径（如 D:\\project、/opt/app）')
     }
     wait(true)
     try {
@@ -247,37 +261,44 @@ export function ProjectEditor({
           {expiryInvalid && <span className="bad" role="alert">请输入有效日期，如 2028-06-07</span>}
         </div>
         <div className="between">
-          <h4>服务名称与地址</h4>
+          <h4>服务与主地址</h4>
           <Btn
             i={Plus}
             disabled={links.length >= 100}
             onClick={() => change([...links, { label: '', url: '' }])}
           >
-            添加网址
+            添加服务
           </Btn>
         </div>
         {links.map((l, i) => (
           <div className="inline addressLine" key={i}>
             <input
               className="addressName"
-              aria-label={'网址名称' + (i + 1)}
+              aria-label={'服务名称' + (i + 1)}
               value={l.label}
               onChange={(e) => set(i, 'label', e.target.value)}
               maxLength={80}
-              placeholder="如 正式站"
+              placeholder="服务名称"
+            />
+            <input
+              className="addressAlias"
+              aria-label={'地址名称' + (i + 1)}
+              value={l.urlLabels?.[0] ?? ''}
+              onChange={(e) => set(i, 'urlLabels', e.target.value)}
+              maxLength={80}
+              placeholder="地址名称（选填）"
             />
             <input
               className="addressValue"
-              aria-label={'项目网址' + (i + 1)}
-              inputMode="url"
+              aria-label={'项目地址' + (i + 1)}
               value={l.url}
-              placeholder="https://example.com"
+              placeholder="网址或本地目录"
               maxLength={4096}
               onChange={(e) => set(i, 'url', e.target.value)}
             />
             <Btn
               i={Trash2}
-              label={'移除网址' + (i + 1)}
+              label={'移除地址' + (i + 1)}
               onClick={() => {
                 const service = l.index === undefined ? undefined : entry?.links[l.index]
                 if (
@@ -286,9 +307,11 @@ export function ProjectEditor({
                     service.has_password ||
                     service.note ||
                     service.kind ||
-                    service.location)
+                    service.urlLabels?.some(Boolean) ||
+                    service.location ||
+                    (service.urls?.length ?? 0) > 1)
                 ) {
-                  warn('这项服务已有详细记录，请在服务详情中删除。')
+                  warn('这项服务已有详细记录或多个地址，请在服务详情中删除。')
                   return
                 }
                 warn('')
@@ -302,7 +325,7 @@ export function ProjectEditor({
             {error}
           </div>
         )}
-        <small>可先只创建项目。每条网址会作为一项服务，之后可单独添加部署信息和账密。</small>
+        <small>每行是一项服务。要给同一服务添加更多地址，请保存后在「编辑服务」中添加。</small>
       </form>
     </Modal>
   )
