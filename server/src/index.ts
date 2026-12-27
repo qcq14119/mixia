@@ -7,6 +7,8 @@ import { accountsRouter } from './routes/accounts'
 import { importerRouter } from './routes/importer'
 import { exporterRouter } from './routes/exporter'
 import { projectsRouter } from './routes/projects'
+import { trashRouter } from './routes/trash'
+import { backupsRouter } from './routes/backups'
 import { configureTimeout } from './session'
 
 configureTimeout()
@@ -53,6 +55,7 @@ app.use((req, res, next) => {
   }
   next()
 })
+app.use('/api/backups', backupsRouter)
 app.use(express.json({ limit: '5mb' }))
 
 // 健康检查
@@ -61,6 +64,7 @@ app.get('/api/health', (_req, res) => {
 })
 
 app.use('/api', authRouter)
+app.use('/api/trash', trashRouter)
 app.use('/api/projects', projectsRouter)
 app.use('/api/platforms', platformsRouter)
 app.use('/api/accounts', accountsRouter)

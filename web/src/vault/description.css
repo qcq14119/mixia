@@ -1,0 +1,112 @@
+.vault .platformForm .descriptionField {
+  margin-top: 14px;
+}
+.vault .descriptionField textarea {
+  width: 100%;
+  min-height: 66px;
+  padding: 9px 11px;
+  line-height: 1.55;
+}
+.vault .descriptionField small {
+  color: var(--muted);
+}
+.vault .directoryRow .folioOpen,
+.vault .directoryRow .text {
+  min-width: 0;
+}
+.vault .directoryRow .text .platformLine {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.vault .descriptionSummary {
+  min-width: 0;
+  flex: 1 1 5em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.vault .descriptionSummary::before {
+  content: '·';
+  margin-right: 10px;
+}
+.vault .descriptionSummary mark {
+  color: var(--link);
+  background: var(--tint);
+  border-radius: 3px;
+}
+.vault .descriptionRow {
+  display: flex;
+  width: 100%;
+  align-items: flex-start;
+  gap: 5px;
+  color: var(--muted);
+  font-size: 0.93em;
+  margin-top: 8px;
+}
+.vault .siteLinks .descriptionRow {
+  order: 3;
+  flex-basis: 100%;
+  margin-top: 3px;
+  padding-top: 7px;
+  border-top: var(--hair);
+}
+.vault .descriptionRow .descriptionBody {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  gap: 10px;
+  align-items: flex-start;
+  justify-content: flex-start;
+  padding: 5px 2px;
+  text-align: left;
+}
+.vault .descriptionBody > svg {
+  margin-top: 0.24em;
+  flex: none;
+}
+.vault .descriptionText {
+  flex: 1;
+  min-width: 0;
+  line-height: 1.68;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+.vault .descriptionBody:not([aria-expanded='true']) .descriptionText {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
+.vault .descriptionToggle {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 26px;
+  height: 26px;
+  background: var(--tint);
+  color: var(--link);
+  border-radius: 50%;
+  transition: background var(--trans), color var(--trans), transform var(--trans);
+}
+.vault .descriptionBody[aria-expanded='true'] .descriptionToggle {
+  transform: rotate(180deg);
+}
+.vault .descriptionBody:is(:hover, :focus-visible) .descriptionToggle {
+  background: var(--primary);
+  color: white;
+}
+@media (prefers-reduced-motion: reduce) {
+  .vault .descriptionToggle { transition: none; }
+}
+@container (max-width: 600px) {
+  .vault .directoryRow .text .projectLine:has(.descriptionSummary) {
+    gap: 3px 8px;
+  }
+  .vault .projectLine .descriptionSummary {
+    flex-basis: 100%;
+  }
+  .vault .projectLine .descriptionSummary::before { display: none; }
+  .vault .descriptionToggle { width: 30px; height: 30px; }
+}

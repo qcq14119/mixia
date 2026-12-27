@@ -161,6 +161,7 @@ test('项目同时兼容 HTTP/HTTPS 网址与 Windows/Linux 本地目录，并�
 
   const created = await request('', 'POST', {
     name: '混合直达项目',
+    directory: `"${tempRoot}"`,
     links: [
       { label: '', url: 'http://192.168.1.20:8080' },
       { label: '', url: `"${tempRoot}"` },
@@ -177,10 +178,16 @@ test('项目同时兼容 HTTP/HTTPS 网址与 Windows/Linux 本地目录，并�
   assert.equal(project.links[0].url, 'http://192.168.1.20:8080/')
   assert.equal(project.links[2].label, 'demo')
 
+  assert.equal(project.directory, tempRoot)
+  assert.equal(project.links.length, 5)
+  assert.ok(!db.prepare('SELECT directory FROM projects WHERE id=?').get(project.id).directory.includes(tempRoot))
+  const openRoot = `/${project.id}/directory/open`
+  await request(openRoot, 'POST', { revision: 'stale' }, 409)
   const openPath = `/${project.id}/services/1/open`
   await request(openPath, 'POST', {}, 409)
   delete process.env.MIXIA_LOCAL_OPEN
   const rev = { revision: project.revision }
+  assert.equal((await request(openRoot, 'POST', rev)).reason, 'remote')
   assert.equal((await request(openPath, 'POST', rev)).reason, 'remote')
   process.env.MIXIA_LOCAL_OPEN = '1'
   assert.equal((await request(openPath, 'POST', rev, 200, { 'X-Forwarded-For': '127.0.0.1' })).reason, 'remote')
@@ -267,6 +274,8 @@ test('项目同时兼容 HTTP/HTTPS 网址与 Windows/Linux 本地目录，并�
     assert.equal(fileRes.reason, 'not_directory')
     assert.equal(opened.length, 0)
 
+    assert.equal((await request(openRoot, 'POST', { ...rev, directory: tempFile })).opened, true)
+    assert.deepEqual(opened.splice(0), [realpathSync(tempRoot)])
     const okRes = await request(`/${project.id}/services/1/open`, 'POST', {
       revision: project.revision,
     })
@@ -372,6 +381,25 @@ test('项目同时兼容 HTTP/HTTPS 网址与 Windows/Linux 本地目录，并�
     const failed = await request(openPath, 'POST', { revision: (await read()).revision })
     assert.equal(failed.reason, 'unavailable')
     assert.equal(failed.opened, false)
+
+    // 项目目录不依赖服务，可单独修改、清空，旧客户端省略该字段时保留。
+    assert.equal((await read()).directory, tempRoot)
+    for (const directory of ['https://example.test', 'relative/path', '\\\\server\\share']) {
+      await request('', 'POST', { name: '无效路径', directory, links: [] }, 400)
+    }
+    const standalone = await request('', 'POST', { name: '本地工程', directory: tempRoot, links: [] })
+    const path = '/' + standalone.id
+    const load = async () => (await request()).projects.find((p) => p.id === standalone.id)
+    const initial = await load()
+    assert.deepEqual(initial.links, [])
+    await request(path, 'PUT', { name: '已改名', links: [], revision: initial.revision })
+    const saved = await load()
+    assert.equal(saved.directory, tempRoot)
+    await request(path, 'PUT', { ...saved, directory: null })
+    assert.equal((await load()).directory, null)
+    await request(path + '/directory/open', 'POST', { revision: saved.revision }, 409)
+    await request(path + '/directory/open', 'POST', { revision: (await load()).revision }, 400)
+    assert.ok(realpathSync(tempRoot))
   } finally {
     if (process.platform === 'linux' && prevDisplay === undefined) delete process.env.DISPLAY
   }

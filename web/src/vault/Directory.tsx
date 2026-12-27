@@ -1,3 +1,10 @@
+import { FolderSelect } from './ProjectGroups'
+import { FieldEditor, prepareFields } from './ProjectFields'
+import { AddressInput, ProjectName } from './ProjectDirectory'
+import { ProjectAvatar } from './ProjectAvatar'
+import { AvatarPicker, useAvatar } from './AvatarPicker'
+import { Description, DescriptionField, Summary } from './Description'
+import type { EntryBindings } from './EntryMenu'
 import { useState } from 'react'
 import ExpiryInput from '../components/ExpiryInput'
 import { ProjectDeadline } from './ProjectExpiry'
@@ -10,21 +17,15 @@ import {
   Globe2,
   Link2,
   Trash2,
-  Folder,
-  BookOpen,
-  Monitor,
-  Box,
-  UserRound,
   ChevronRight,
 } from 'lucide-react'
 import { api } from '../api'
-import type { Project, Platform, Website } from '../types'
-import { Btn, Icon, Modal, Brand, Visit, projectAddress, cn } from './ui'
+import type { Project, Platform, Website, ProjectGroup } from '../types'
+import { Btn, Icon, Modal, Brand, Visit, directoryPath, projectAddress, cn } from './ui'
 import { useToast } from '../Toast'
 
 export type Entry = Project | Platform
-export type Target = { kind: 'project' | 'platform'; entry?: Entry }
-export const projectIcon = (i: number) => [BookOpen, Monitor, UserRound, Box][i] || Folder
+export type Target = { kind: 'project' | 'platform'; entry?: Entry; groupId?: number; focusDescription?: boolean }
 export function linksFor(p: Entry): Website[] {
   return 'links' in p ? p.links : p.url ? [{ url: p.url, label: p.name }] : []
 }
@@ -39,7 +40,7 @@ export function Sites({
 }) {
   const platform = 'url' in entry,
     links = linksFor(entry),
-    label = platform ? '平台网址' : '项目网址'
+    label = platform ? '平台信息' : '项目信息'
   return (
     <div className={cn('siteLinks', compact && 'compactLinks')}>
       <div className="inline linkHeading">
@@ -56,27 +57,28 @@ export function Sites({
         />
       ))}
       <Btn
-        i={links.length ? Pencil : Plus}
+        i={Pencil}
         size={15}
-        label={'编辑' + label}
+        label="编辑"
         onClick={() => edit({ kind: platform ? 'platform' : 'project', entry })}
-      >
-        {!links.length ? '添加网址' : null}
-      </Btn>
+      />
+      {!compact && entry.description && (
+        <Description key={entry.id} value={entry.description} />
+      )}
     </div>
   )
 }
 export function DirectoryRow({
   entry,
   query,
-  index,
+  menuFor,
   count,
   open,
   edit,
 }: {
   entry: Entry
   query: string
-  index: number
+  menuFor: EntryBindings
   count: number
   open: () => void
   edit: (target: Target) => void
@@ -84,14 +86,12 @@ export function DirectoryRow({
   const platform = 'url' in entry,
     links = linksFor(entry)
   return (
-    <article className="folioRow directoryRow">
+    <article data-project={platform ? undefined : entry.id} data-platform={platform ? entry.id : undefined} className="folioRow directoryRow" {...menuFor(entry)}>
       <button className="folioOpen" onClick={open}>
         {'url' in entry ? (
           <Brand p={entry} size={39} />
         ) : (
-          <span className="folderIcon">
-            <Icon i={projectIcon(index)} size={21} />
-          </span>
+          <ProjectAvatar project={entry} size={39} />
         )}
         <span className="text">
           <strong>{entry.name}</strong>
@@ -101,9 +101,13 @@ export function DirectoryRow({
                 {links.length} 个服务{count ? '　·　' + count + ' 个关联账号' : ''}
               </span>
               <ProjectDeadline value={entry.expires_at} />
+              <Summary entry={entry} query={query} />
             </small>
           ) : (
-            <small>{count} 个账号</small>
+            <small className="platformLine">
+              <span>{count} 个账号</span>
+              <Summary entry={entry} query={query} />
+            </small>
           )}
         </span>
       </button>
@@ -122,21 +126,27 @@ export function DirectoryRow({
         </div>
       )}
       <Btn
-        i={!platform || links.length ? Pencil : Plus}
-        label={platform ? '编辑' + entry.name + '网址' : '编辑项目 ' + entry.name}
+        i={Pencil}
+        label={'编辑' + entry.name}
+        title="编辑"
         onClick={() => edit({ kind: platform ? 'platform' : 'project', entry })}
-      >
-        {platform && !links.length ? '添加网址' : null}
-      </Btn>
+      />
       <Btn i={ChevronRight} label={'查看' + entry.name + (platform ? '账号' : '服务')} onClick={open} />
     </article>
   )
 }
 export function ProjectEditor({
+  groups, groupId,
+  newIconSlot,
   entry,
   close,
   changed,
+  focusDescription,
 }: {
+  groups: ProjectGroup[]
+  groupId?: number
+  newIconSlot: number
+  focusDescription?: boolean
   entry?: Project
   close: () => void
   changed: (removed?: boolean) => void
@@ -145,6 +155,11 @@ export function ProjectEditor({
   const [name, rename] = useState(entry?.name || ''),
     [error, warn] = useState(''),
     [busy, wait] = useState(false)
+  const [folder, setFolder] = useState(entry?.group_id ?? groupId ?? 0)
+  const avatar = useAvatar(entry?.avatar ?? 'auto')
+  const [fields, setFields] = useState(entry?.fields ?? [])
+  const [directory, setDirectory] = useState(entry?.directory ?? '')
+  const [description, describe] = useState(entry?.description ?? '')
   const [expiry, setExpiry] = useState(() => dateInputValue(entry?.expires_at))
   const [expiryInvalid, setExpiryInvalid] = useState(false)
   const expiresAt = dateValueToMs(expiry)
@@ -156,13 +171,13 @@ export function ProjectEditor({
     change(links.map((l, n) => (n === i ? { ...l, [key]: key === 'urlLabels' ? [value] : value } : l)))
   }
   async function save(remove: boolean) {
-    if (busy) return
+    if (busy || avatar.reading) return
     if (
       remove &&
       !window.confirm(
-        '删除项目及其中的 ' +
+        '将项目及其中的 ' +
           (entry?.links.length ?? 0) +
-          ' 个服务？服务地址、独立账密和部署信息将一起删除，关联的平台账号会保留。',
+          ' 个服务移入回收站？30 天内可恢复，关联的平台账号会保留。',
       )
     )
       return
@@ -176,6 +191,7 @@ export function ProjectEditor({
       }))
     if (!remove) {
       if (!name.trim()) return warn('请填写项目名称')
+      if (directory.trim() && !directoryPath(directory)) return warn('请填写完整的本地目录路径')
       if (expiry.trim() && (expiresAt ?? 0) <= 0) return setExpiryInvalid(true)
       if (data.some((l) => l.index !== undefined && entry?.links[l.index]?.urls?.slice(1).includes(l.url)))
         return warn('主地址与已有的附加地址重复，请在「编辑服务」中调整')
@@ -188,11 +204,16 @@ export function ProjectEditor({
       else
         await api.saveProject(entry?.id ?? null, {
           name,
+          group_id: folder || null,
           links: data,
+          fields: prepareFields(fields),
+          directory: directoryPath(directory) || null,
+          ...(avatar.icon !== (entry?.avatar ?? 'auto') && { avatar: avatar.icon }),
+          description,
           expires_at: expiresAt,
           revision: entry?.revision,
         })
-      toast.success('项目' + (remove ? '已删除' : '已保存'))
+      if(!remove && !entry?.links.some((_,i)=>!data.some(l=>l.index===i)))toast.success('项目已保存')
       changed(remove)
     } catch (e) {
       warn(e instanceof Error ? e.message : '操作失败')
@@ -207,7 +228,7 @@ export function ProjectEditor({
       actions={
         <>
           {entry && (
-            <Btn i={Trash2} cls="danger" onClick={() => save(true)} disabled={busy}>
+            <Btn i={Trash2} cls="danger" onClick={() => save(true)} disabled={busy || avatar.reading}>
               删除项目
             </Btn>
           )}
@@ -215,7 +236,7 @@ export function ProjectEditor({
           <Btn onClick={close} disabled={busy}>
             取消
           </Btn>
-          <Btn cls="primary" type="submit" form="sites" i={Check} disabled={busy}>
+          <Btn cls="primary" type="submit" form="sites" i={Check} disabled={busy || avatar.reading}>
             保存项目
           </Btn>
         </>
@@ -230,19 +251,22 @@ export function ProjectEditor({
         }}
         autoComplete="off"
       >
-        <label className="single">
-          项目名称
-          <input
-            data-focus=""
-            value={name}
-            placeholder="如 山岚笔记"
-            maxLength={80}
-            onChange={(e) => {
-              rename(e.target.value)
-              warn('')
-            }}
-          />
-        </label>
+        <AvatarPicker
+          state={avatar}
+          name={name}
+          slot={entry?.icon_slot ?? newIconSlot}
+          busy={busy}
+          warn={warn}
+        />
+        <ProjectName
+          name={name}
+          path={directory}
+          focus={!focusDescription}
+          rename={(value) => { rename(value); warn('') }}
+          change={(value) => { setDirectory(value); warn('') }}
+        />
+        <FolderSelect groups={groups} value={folder} onChange={setFolder} />
+        <DescriptionField kind="项目" focus={focusDescription} value={description} change={describe} />
         <div className="single projectExpiryField">
           <label htmlFor="project-expiry">
             到期时间 <small>留空则不限期</small>
@@ -260,6 +284,7 @@ export function ProjectEditor({
           />
           {expiryInvalid && <span className="bad" role="alert">请输入有效日期，如 2028-06-07</span>}
         </div>
+        <FieldEditor fields={fields} change={rows => { setFields(rows); warn('') }} />
         <div className="between">
           <h4>服务与主地址</h4>
           <Btn
@@ -288,13 +313,13 @@ export function ProjectEditor({
               maxLength={80}
               placeholder="地址名称（选填）"
             />
-            <input
+            <AddressInput
               className="addressValue"
               aria-label={'项目地址' + (i + 1)}
               value={l.url}
               placeholder="网址或本地目录"
               maxLength={4096}
-              onChange={(e) => set(i, 'url', e.target.value)}
+              change={(value) => set(i, 'url', value)}
             />
             <Btn
               i={Trash2}

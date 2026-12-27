@@ -17,6 +17,7 @@ import SourcePicker from './SourcePicker'
 import StatusPicker from './StatusPicker'
 
 interface Props {
+  accounts: import('../types').Account[]
   projects: Project[]
   defaultProjectId: number | null
   platforms: Platform[]
@@ -47,6 +48,7 @@ const FIELD_LABELS: Record<ImportField, string> = {
 }
 
 export default function ImportDialog({
+  accounts,
   platforms,
   onNewPlatform,
   defaultPlatformId,
@@ -92,7 +94,7 @@ export default function ImportDialog({
         : ''
   const label = !separator ? '单列' : separator === '\t' ? 'Tab' : separator === ' ' ? '空格' : separator
   const warnings = rows.filter((r) => r.warning)
-  function selected(index: number) {
+  function wanted(index: number) {
     const row = rows[index]
     const cells = edits[index] ?? row.cells
     return (
@@ -102,10 +104,21 @@ export default function ImportDialog({
         (passwordIndex < 0 || !!cells[passwordIndex]?.trim()))
     )
   }
-  const enabledCount = rows.reduce(
-    (count, row, i) => count + (selected(i) && (edits[i] ?? row.cells)[accountIndex]?.trim() ? 1 : 0),
-    0,
-  )
+  const known = new Set(accounts.filter(a => a.platform_id === targetPlatform).map(a => a.account?.trim()))
+  const seen = new Map<string, number>()
+  const reasons = rows.map((row, index) => {
+    const name = (edits[index] ?? row.cells)[accountIndex]?.trim()
+    if (!name || step !== 'preview') return ''
+    if (known.has(name)) return '平台已有'
+    if (seen.has(name)) return '同第 ' + seen.get(name) + ' 行'
+    if (wanted(index)) seen.set(name, row.line)
+    return ''
+  })
+  function selected(index: number) {
+    return !reasons[index] && wanted(index)
+  }
+  const skipped = reasons.filter(Boolean).length
+  const enabledCount = seen.size
   function resetTable(keepMapping = false) {
     if (!keepMapping) setMapping(null)
     setEdits({})
@@ -200,7 +213,7 @@ export default function ImportDialog({
         defaultStatus: defaultStatus.trim() || null,
         defaultSource: defaultSource.trim() || null,
       })
-      toast.success(`已导入 ${r.inserted} 个账号`)
+      toast.success(`已导入 ${r.inserted} 个账号` + (r.skipped ? `，另跳过 ${r.skipped} 个重复账号` : ''))
       onImported()
       onClose()
     } catch (e) {
@@ -436,7 +449,10 @@ export default function ImportDialog({
               {step === 'preview' && !targetPlatform && (
                 <p className="importWarning">请在上方选择目标平台。</p>
               )}
-              {step === 'preview' && !problem && !enabledCount && (
+              {skipped > 0 && (
+                <p className="importHint" role="status">跳过 {skipped} 行重复账号，仅核对当前平台。同批重复时，取消勾选前一行即可选用下一行。</p>
+              )}
+              {step === 'preview' && !problem && !enabledCount && skipped !== rows.length && (
                 <p className="importWarning">请勾选要导入的行并填写账号。密码为空时需手动勾选。</p>
               )}
               {problem && (
@@ -498,6 +514,7 @@ export default function ImportDialog({
                                 <input
                                   aria-label={'选择第 ' + row.line + ' 行'}
                                   type="checkbox"
+                                  disabled={!!reasons[index]}
                                   checked={selected(index)}
                                   onChange={(e) => setChecks({ ...checks, [index]: e.target.checked })}
                                 />
@@ -505,6 +522,7 @@ export default function ImportDialog({
                               {row.line}
                               {row.warning ? ' !' : ''}
                             </label>
+                            {reasons[index] && <small className="skipReason">{reasons[index]}</small>}
                           </td>
                           {fields.map((field, j) => {
                             return (

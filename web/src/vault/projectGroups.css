@@ -1,0 +1,243 @@
+.vault .groupForm,
+.vault .groupForm label,
+.vault .folderSelect {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+}
+.vault .groupForm {
+  gap: 20px;
+  overflow-wrap: anywhere;
+}
+.vault .folderSelect select {
+  width: 100%;
+  min-width: 0;
+  text-overflow: ellipsis;
+}
+.vault .groupForm input {
+  width: 100%;
+}
+.vault .groupIcons {
+  display: grid;
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+  gap: 4px;
+  margin-top: 9px;
+}
+.vault .groupIcons .btn.icon {
+  width: 100%;
+  min-height: 36px;
+}
+.vault .groupForm button[aria-pressed='true'] {
+  background: var(--tint);
+  color: var(--link);
+  box-shadow: inset 0 0 0 1px var(--link);
+}
+.vault .groupOptions {
+  display: grid;
+  gap: 4px;
+  max-height: 45dvh;
+  overflow: auto;
+  scrollbar-width: none;
+}
+.vault .groupOptions button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  border-radius: 9px;
+  min-height: 42px;
+  text-align: left;
+  padding: 0 12px;
+  min-width: 0;
+}
+.vault .groupOptions button span {
+  flex: 1;
+}
+.vault .groupOptions button:hover,
+.vault .folderHead:hover {
+  background: var(--faint);
+}
+.vault .projectGroupMenu {
+  width: min(222px, 95vw);
+}
+.vault .folderHead,
+.vault .folderTitle,
+.vault .groupToggle,
+.vault .groupEmpty {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+.vault .folderHead {
+  border-radius: 9px;
+  min-height: 36px;
+  padding-right: 4px;
+  position: relative;
+  margin: 2px 0;
+}
+.vault .folderTitle {
+  flex: 1;
+  gap: 9px;
+  text-align: left;
+  font-weight: 600;
+  min-height: 36px;
+  justify-content: flex-start;
+}
+.vault .folderTitle svg {
+  color: var(--link);
+  flex: none;
+}
+.vault .folderTitle small {
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+}
+.vault .groupToggle {
+  color: var(--muted);
+  width: 24px;
+  min-height: 32px;
+  justify-content: center;
+}
+.vault .groupToggle:hover,
+.vault .folderHead .folderMore:hover {
+  color: var(--link);
+}
+.vault .folderHead .folderMore {
+  margin-left: auto;
+  color: var(--muted);
+  width: 26px;
+  min-height: 28px;
+}
+.vault .folderHead.selected,
+.vault .folderHead.selected small {
+  color: var(--link);
+}
+.vault .folderHead.selected {
+  background: var(--tint);
+}
+.vault .sideTree .folderTitle {
+  font-size: 0.95em;
+}
+.vault .sideTree .folderTitle small {
+  margin-left: auto;
+  padding-right: 6px;
+}
+.vault .sideTree .navitem {
+  padding-left: 30px;
+  position: relative;
+  gap: 9px;
+}
+.vault .sideTree .groupBucket[data-bucket='0'] .navitem {
+  padding-left: 11px;
+}
+.vault .sideTree .groupBucket[data-bucket='0'] .folderHead {
+  font-size: 0.9em;
+  color: var(--muted);
+}
+.vault .sideTree .groupBucket[data-bucket='0'] .folderTitle svg {
+  display: none;
+}
+.vault .sideTree .groupBucket:not([data-bucket='0']) .navitem:before {
+  content: '';
+  position: absolute;
+  left: 12px;
+  width: 1px;
+  background: var(--stroke);
+  inset-block: 3px;
+}
+@media (hover: hover) {
+  .vault .sideTree .folderMore {
+    opacity: 0;
+    width: 0;
+    overflow: hidden;
+    padding: 0;
+  }
+  .vault .sideTree .folderHead:is(:hover, :focus-within) .folderMore {
+    opacity: 1;
+    width: 25px;
+  }
+}
+.vault .indexTree .groupBucket {
+  margin-top: calc(19 * var(--v));
+}
+.vault .indexTree .folderTitle,
+.vault .managerTree .folderTitle {
+  flex: 0 1 auto;
+  max-width: calc(100% - 64px);
+  padding-left: 3px;
+  font-size: 1.07em;
+}
+.vault .indexTree .bookIndex {
+  margin-top: 6px;
+}
+.vault .managerTree .folderHead {
+  margin: 6px 0;
+  background: var(--faint);
+  padding-inline: 7px;
+}
+.vault .managerTree .folderTitle {
+  font-size: 0.96em;
+}
+.vault .groupEmpty {
+  gap: 6px;
+  justify-content: center;
+  width: 100%;
+  padding: 14px;
+  border: 1px dashed var(--stroke);
+  border-radius: 12px;
+  color: var(--muted);
+  margin: 6px 0;
+}
+.vault .groupEmpty:hover {
+  color: var(--link);
+  background: var(--tint);
+}
+.vault .projectTree:not(.projectDragging) .dropOnly {
+  display: none;
+}
+.vault .projectTree :is(.folderTitle, .navitem, .folioOpen, .platformRow) {
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+.vault .projectTree:is(.projectDragging, .groupDragging) * {
+  cursor: grabbing;
+}
+.vault .projectTree .dragSource {
+  opacity: 0.45;
+}
+.vault .projectTree [data-drop='inside'] {
+  background: var(--tint);
+  box-shadow: inset 0 0 0 1px var(--link);
+  color: var(--link);
+}
+.vault .projectTree [data-drop='before'] {
+  box-shadow: inset 0 2px var(--link);
+}
+.vault .projectTree [data-drop='after'] {
+  box-shadow: inset 0 -2px var(--link);
+}
+.vault .folderGhost {
+  position: fixed;
+  pointer-events: none;
+  z-index: 120;
+  background: var(--surface);
+  padding: 8px 14px;
+  font-weight: 550;
+  color: var(--link);
+  border: 1px solid var(--link);
+  border-radius: 10px;
+  box-shadow: 0 5px 15px #13284722;
+  max-width: 200px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+@media (max-width: 480px) {
+  .vault .groupIcons {
+    grid-template-columns: repeat(4, 1fr);
+  }
+  .vault .managerTree .platformRow small {
+    display: none;
+  }
+  .vault .managePlatforms .managementTop {
+    gap: 4px;
+  }
+}

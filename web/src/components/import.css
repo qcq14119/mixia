@@ -221,6 +221,18 @@
   color: var(--soft);
   font-size: 12px;
 }
+.legacy .importGrid td:has(.skipReason) {
+  flex-direction: column;
+  gap: 2px;
+  background: var(--subtle);
+}
+.legacy .skipReason {
+  color: var(--soft);
+  font-size: 10px;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
 .legacy .importGrid .reviewRow td:first-child,
 .legacy .importGrid select.unmapped {
   color: var(--warn);

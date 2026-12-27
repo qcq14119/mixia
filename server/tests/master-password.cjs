@@ -35,11 +35,11 @@ test('主密码可自由选择长度，改密校验当前密码、失败回滚�
   const salt = getMeta('salt')
   const data = randomBytes(18).toString('hex')
   const enc = () => encrypt(data, oldKey)
-  db.prepare('INSERT INTO platforms(name,url,avatar,created_at) VALUES (?, ?, ?, 1)').run('demo',enc(),enc())
+  db.prepare('INSERT INTO platforms(name,url,avatar,description,created_at) VALUES (?, ?, ?, ?, 1)').run('demo',enc(),enc(),enc())
   const add = db.prepare('INSERT INTO accounts(platform_id,created_at,updated_at,note,' +
     ENCRYPTED_FIELDS.join(',') + ') VALUES (1,1,1,?, ' + ENCRYPTED_FIELDS.map(() => '?').join(',') + ')')
   for (let i = 0; i < 35; i++) add.run('demo', ...ENCRYPTED_FIELDS.map(enc))
-  db.prepare('INSERT INTO projects(name,links) VALUES (?,?)').run('sample','invalid')
+  db.prepare('INSERT INTO projects(name,links,description,avatar,directory) VALUES (?,?,?,?,?)').run('sample','invalid',enc(),enc(),enc())
   const before = () => db.prepare('SELECT * FROM accounts ORDER BY id').all()
   const initial = before()
   const change = { currentPassword: password, newPassword }
@@ -62,8 +62,9 @@ test('主密码可自由选择长度，改密校验当前密码、失败回滚�
     for (const field of ENCRYPTED_FIELDS) assert.ok(decrypt(row[field],key) === data)
     assert.equal(row.note,'demo')
   }
-  const platform = db.prepare('SELECT url,avatar FROM platforms').get()
-  for (const value of [platform.url,platform.avatar,db.prepare('SELECT links FROM projects').get().links])
+  const platform = db.prepare('SELECT url,avatar,description FROM platforms').get()
+  const project = db.prepare('SELECT links,description,avatar,directory FROM projects').get()
+  for (const value of [platform.url,platform.avatar,platform.description,project.links,project.description,project.avatar,project.directory])
     assert.ok(decrypt(value,key) === data)
   await post('change-password', {currentPassword:newPassword,newPassword:password}, 200,updated.token)
   await post('unlock',{ password },200)

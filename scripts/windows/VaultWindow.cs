@@ -16,7 +16,8 @@ internal sealed class VaultWindow : Form {
         Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleCenter,
         Text = "正在打开密匣…", ForeColor = Color.DimGray
     };
-    private bool maximized, maintaining;
+    internal Action<string> ChangeBackupLocation;
+    private bool maximized, maintaining, choosingFolder;
     private readonly UpdateMonitor updates;
     private readonly CancellationTokenSource closing = new CancellationTokenSource();
     private static bool configured;
@@ -76,6 +77,24 @@ internal sealed class VaultWindow : Form {
             core.NewWindowRequested += delegate(object s, CoreWebView2NewWindowRequestedEventArgs e) {
                 e.Handled = true;
                 if (!e.IsUserInitiated || core.Source != url) return;
+                if (e.Uri.StartsWith(url + "#backup-", StringComparison.Ordinal)) {
+                    var match = System.Text.RegularExpressions.Regex.Match(e.Uri.Substring(url.Length), "^#backup-(pick|reset)-([a-f0-9]{32})$");
+                    if (match.Success && !choosingFolder && ChangeBackupLocation != null) {
+                        choosingFolder = true;
+                        BeginInvoke(new Action(delegate { ChooseFolder(match.Groups[2].Value, match.Groups[1].Value); }));
+                    }
+                    return;
+                }
+                string prefix = url + "#choose-directory-";
+                if (e.Uri.StartsWith(prefix, StringComparison.Ordinal)) {
+                    string request = e.Uri.Substring(prefix.Length);
+                    if (!choosingFolder && System.Text.RegularExpressions.Regex.IsMatch(request, "^[0-9a-f]{32}$")) {
+                        choosingFolder = true;
+                        // Leave the WebView2 callback before entering the modal message loop.
+                        BeginInvoke(new Action(delegate { ChooseFolder(request); }));
+                    }
+                    return;
+                }
                 // Only the host knows the active database path. Never accept a path from the page.
                 if (e.Uri == url + "#open-data-directory") {
                     openData();
@@ -111,6 +130,7 @@ internal sealed class VaultWindow : Form {
             };
             await core.AddScriptToExecuteOnDocumentCreatedAsync(
                 "Object.defineProperty(window,'__mixiaDesktop',{value:true});" +
+                "Object.defineProperty(window,'__mixiaFolderPicker',{value:true});" +
                 "Object.defineProperty(window,'__mixiaPreview',{value:" +
                 (Application.ProductVersion.Contains("preview") ? "true" : "false") + "});" +
                 "Object.defineProperty(window,'__mixiaBuild',{value:'" + Payload.Source + "'});");
@@ -123,7 +143,31 @@ internal sealed class VaultWindow : Form {
         }
     }
 
-    // Keep the native bridge one-way. Only a boolean and a parsed numeric version enter the page.
+    private async void ChooseFolder(string request, string backup = null) {
+        string result = "!";
+        try {
+            if (IsDisposed || !Visible || browser.CoreWebView2.Source != url) return;
+            string path = backup == "reset" ? "" : FolderPicker.Choose(Handle);
+            if (backup != null && path != null) {
+                if (IsDisposed || Disposing || browser.CoreWebView2.Source != url) return;
+                ChangeBackupLocation("backup " + request + " " + Convert.ToBase64String(System.Text.Encoding.UTF8.GetBytes(path)));
+                result = "ok";
+            } else
+                result = path == null ? "" : Convert.ToBase64String(System.Text.Encoding.UTF8.GetBytes(path));
+        } catch (Exception) {
+            // Report an error without disclosing the filesystem path.
+        } finally {
+            choosingFolder = false;
+        }
+        try {
+            if (IsDisposed || Disposing || browser.CoreWebView2.Source != url) return;
+            await browser.CoreWebView2.ExecuteScriptAsync(
+                "window.dispatchEvent(new CustomEvent('mixia-folder-" + request +
+                "',{detail:'" + result + "'}));");
+        } catch (Exception) { /* Closing or locking the vault discards pending selections. */ }
+    }
+
+    // Only a boolean and a parsed numeric version enter the update notification.
     private async void PublishUpdates() {
         if (IsDisposed || Disposing) return;
         try {

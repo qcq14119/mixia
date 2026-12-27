@@ -7,13 +7,13 @@ import {
   Settings,
   Settings2,
   Ellipsis,
-  PanelLeft,
+  PanelLeft, Command,
   Search,
   X,
   SlidersHorizontal,
   ListChecks,
   Plus,
-  FolderOpen,
+  FolderOpen, FolderPlus,
   Layers3,
   Folder,
   Trash2,
@@ -38,6 +38,9 @@ import ImportDialog from '../components/ImportDialog'
 import ExportDialog from '../components/ExportDialog'
 import PlatformManager from '../components/PlatformManager'
 import { Btn, Icon, Modal, cn, serviceAddresses } from './ui'
+import { useAccountSort } from './useAccountSort'
+import { useEntryMenu } from './EntryMenu'
+import { Description } from './Description'
 import { PlatformEditor } from './PlatformEditor'
 import { ProjectEditor, Sites, linksFor, DirectoryRow, type Target, type Entry } from './Directory'
 import { Row, Detail } from './Account'
@@ -52,12 +55,19 @@ import {
   type Page,
   type Data,
 } from './Browse'
+import { TrashPanel, useUndo } from './TrashPanel'
+import {FolderContents,GroupTree,ProjectGroups,PlatformGroups,useEntryGroups} from './ProjectGroups'
+import { ProjectManager } from './ProjectManager'
+import { QuickFind, fieldText } from './QuickFind'
+import { ProjectFields } from './ProjectFields'
+import { ProjectDirectory } from './ProjectDirectory'
 import { ProjectDeadline } from './ProjectExpiry'
 import { Banner } from './Banner'
 import { SettingsPanel } from './SettingsPanel'
 import { useUpdateNotice } from './updates'
 
 type Panel =
+  | 'find'
   | 'link-account'
   | 'service'
   | 'nav'
@@ -65,6 +75,8 @@ type Panel =
   | 'settings'
   | 'cover'
   | 'manager'
+  | 'projects-manager'
+  | 'trash'
   | 'filter'
   | 'address'
   | 'assign'
@@ -83,7 +95,7 @@ function loadFolds(): number[] {
   return []
 }
 function searchable(x: Entry) {
-  return [x.name, ...linksFor(x).flatMap((l) => [l.label, ...(l.urlLabels ?? []), ...serviceAddresses(l)])]
+  return [x.name, 'links' in x ? [x.directory,fieldText(x)].join(' ') : '', ...linksFor(x).flatMap((l) => [l.label, ...(l.urlLabels ?? []), ...serviceAddresses(l)])]
     .join(' ')
     .toLowerCase()
 }
@@ -97,6 +109,8 @@ export default function Workspace({
   const toast = useToast()
   const [data, setData] = useState<Data>({
     accounts: [],
+    groups: [],
+    platformGroups: [],
     projects: [],
     platforms: [],
     statuses: [],
@@ -107,7 +121,7 @@ export default function Workspace({
   const load = useCallback(async () => {
     const n = ++sequence.current
     try {
-      const [{ accounts }, { projects }, { platforms }, { statuses }, { sources }] = await Promise.all([
+      const [{ accounts }, { projects,groups:folders }, { platforms, groups:platformGroups }, { statuses }, { sources }] = await Promise.all([
         api.listAccounts({}),
         api.listProjects(),
         api.listPlatforms(),
@@ -115,7 +129,7 @@ export default function Workspace({
         api.getSources(),
       ])
       if (n === sequence.current) {
-        setData({ accounts, projects, platforms, statuses, sources })
+        setData({ accounts, projects, groups:folders, platforms, platformGroups, statuses, sources })
         state('ready')
       }
     } catch {
@@ -128,6 +142,7 @@ export default function Workspace({
       sequence.current++
     }
   }, [load])
+  const notice=useUndo(load)
   const [linked, linkView] = useState(false)
   const [service, setService] = useState<{ item?: Service; editing: boolean }>({ editing: false })
   const [page, route] = useState<Page>('group'),
@@ -149,13 +164,17 @@ export default function Workspace({
   const [q, query] = useState(''),
     [filters, apply] = useState(initial),
     [folded, fold] = useState(loadFolds)
+  const [flat, rememberFlat] = useState(() => {
+    try { return localStorage.getItem('am:flat-accounts') === '1' } catch { return false }
+  })
+  const allAccounts = page === 'group' && id === 0
+  const ungrouped = allAccounts && flat && !filters.sort
   const [mode, multi] = useState(false),
     [selection, choose] = useState<number[]>([]),
     [dest, setDest] = useState('')
   const [pending, busy] = useState(false),
     [failure, warn] = useState('')
-  const search = useRef<HTMLInputElement>(null),
-    scroll = useRef<HTMLDivElement>(null)
+  const scroll = useRef<HTMLDivElement>(null)
   const { accounts, platforms, projects } = data
   const { pls, prs, counts, terms } = useMemo(() => {
     const pls = new Map(platforms.map((p) => [p.id, p])),
@@ -192,7 +211,9 @@ export default function Workspace({
   const directory = page === 'platforms' || page === 'projects',
     kind = page === 'platforms' ? 'platform' : 'project'
   const noun = page === 'platforms' ? '平台' : '项目'
-  const title = directory ? '所有' + noun : pr?.name || pl?.name || groups[group][0]
+  const directoryGroups = page === 'platforms' ? data.platformGroups : data.groups
+  const folder = directory ? directoryGroups.find(g => g.id === id) : undefined
+  const title = directory ? folder?.name ?? '所有' + noun : pr?.name || pl?.name || groups[group][0]
   const category = pr
     ? '项目档案'
     : pl
@@ -204,8 +225,18 @@ export default function Workspace({
           : '账号资料库'
   const filtered = Object.values(filters).some(Boolean)
   const text = useDeferredValue(q.trim().toLowerCase())
+  const filteredExceptSort = Object.entries(filters).some(([key, v]) => key !== 'sort' && v)
+  // Description matches are navigation results, not accounts eligible for bulk actions.
+  const globalSearch = page === 'group' && !group && !mode && !filteredExceptSort && !!text
+  const described = (entry: Entry) => !!entry.description?.toLowerCase().includes(text)
+  const matchedProjects = globalSearch ? projects.filter(described) : []
+  const matchedPlatforms = globalSearch ? platforms.filter(described) : []
+  const matchesDescription = matchedProjects.length + matchedPlatforms.length
   const items: Entry[] = directory
-    ? (page === 'projects' ? projects : platforms).filter((x) => searchable(x).includes(text))
+    ? (page === 'projects' ? projects : platforms).filter((x) =>
+        (!folder || x.group_id === folder.id) &&
+        (searchable(x).includes(text) || described(x) ||
+          (!folder && directoryGroups.some(g => g.id === x.group_id && g.name.toLowerCase().includes(text)))))
     : []
   const rows = useMemo(() => {
     if (directory) return []
@@ -229,12 +260,23 @@ export default function Workspace({
         return false
       return !text || terms.get(a.id)?.includes(text)
     })
+    if (filters.sort === 'recent')
+      result.sort((a, b) => b.updated_at - a.updated_at || b.id - a.id)
     if (filters.sort === 'expiry')
       result.sort((a, b) => (a.expires_at ?? Infinity) - (b.expires_at ?? Infinity))
     if (filters.sort === 'account')
       result.sort((a, b) => (a.account || '').localeCompare(b.account || '', 'zh-CN'))
     return result
   }, [accounts, pl, pr, terms, pls, group, directory, text, filters])
+  const showAccountOrder = useCallback((previous: Account[], order: number[]) => {
+    const byId = new Map(previous.map(a => [a.id, a]))
+    setData(current => current.accounts === previous
+      ? { ...current, accounts: order.map(id => byId.get(id)!) }
+      : current)
+  }, [])
+  useAccountSort(scroll, accounts,
+    !mode && !panel && !directory && !serviceView && !q && !text && !filteredExceptSort &&
+    ['', 'platform', 'manual'].includes(filters.sort), showAccountOrder, load)
   const selected = new Set(selection),
     ids = rows.filter((a) => selected.has(a.id)).map((a) => a.id)
   const a = accounts.find((a) => a.id === detailId)
@@ -251,7 +293,9 @@ export default function Workspace({
         (counts.get(pr.id) ? '　·　' + counts.get(pr.id) + ' 个关联账号' : '')
       : pl
         ? rows.length + ' 个账号'
-        : rows.length + ' 个账号　·　' + new Set(rows.map((a) => a.platform_id)).size + ' 个平台'
+        : matchesDescription
+          ? rows.length + ' 个匹配账号　·　' + matchesDescription + ' 条匹配说明'
+          : rows.length + ' 个账号　·　' + new Set(rows.map((a) => a.platform_id)).size + ' 个平台'
   function servicePanel(item?: Service, editing = false) {
     setService({ item, editing })
     open('service')
@@ -301,7 +345,7 @@ export default function Workspace({
       if (panel || document.querySelector('dialog[open]')) return
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault()
-        search.current?.select()
+        open('find')
       }
       if (e.key === 'Escape') {
         if (mode) clearSelection()
@@ -311,14 +355,40 @@ export default function Workspace({
     window.addEventListener('keydown', keys)
     return () => window.removeEventListener('keydown', keys)
   }, [panel, mode])
+  useEffect(()=>{
+    if(phase==='ready' && directory && id && !folder) select(0)
+  },[phase,directory,id,folder])
   function edit(t: Target) {
-    setTarget(t)
+    setTarget(directory && t.kind===kind && !t.entry?{...t,groupId:t.groupId??folder?.id}:t)
     open('address')
   }
   function add(item: Account | null = null) {
     setEditing(item)
     open('edit')
   }
+  const projectFolders = useEntryGroups({
+    kind: 'project', groups: data.groups, entries: projects, current: page === 'projects' ? folder : undefined, load,
+    open: n => browse('projects', n), create: n => edit({ kind: 'project', groupId: n })
+  })
+  const platformFolders = useEntryGroups({
+    kind: 'platform', groups: data.platformGroups, entries: platforms, current: page === 'platforms' ? folder : undefined, load,
+    open: n => browse('platforms', n), create: n => edit({ kind: 'platform', groupId: n })
+  })
+  const folderActions = page === 'platforms' ? platformFolders.actions : projectFolders.actions
+  const { menuFor, menu } = useEntryMenu((entry, action) => {
+    const kind = 'links' in entry ? 'project' : 'platform'
+    if (action === 'move') return (kind === 'project' ? projectFolders : platformFolders).actions.edit({ type: 'move', entry })
+    if (action === 'edit') return edit({ kind, entry })
+    browse(kind, entry.id)
+    if (action === 'add') {
+      if (kind === 'project') servicePanel(undefined, true)
+      else add()
+    } else if (action === 'import') open('import')
+    else if (action === 'accounts' || action === 'link') {
+      linkView(true)
+      if (action === 'link') open('link-account')
+    }
+  },data.groups.length>0,data.platformGroups.length>0)
   function toggleGroup(n: number) {
     const next = folded.includes(n) ? folded.filter((x) => x !== n) : [...folded, n]
     fold(next)
@@ -336,7 +406,7 @@ export default function Workspace({
         clearSelection()
         close()
       }
-      toast.success(message)
+      if(message) toast.success(message)
       await load()
     } catch (e) {
       const msg = e instanceof Error ? e.message : '操作失败'
@@ -365,8 +435,8 @@ export default function Workspace({
       </>
     )
     return (
-      <section key={pid ?? name} className={page === 'projects' ? 'bookIndex' : ''}>
-        {page !== 'projects' && (
+      <section key={pid ?? name} className={directory ? 'bookIndex' : ''}>
+        {!directory && (
           <h3>
             {canFold ? (
               <button onClick={() => toggleGroup(pid)} aria-expanded={!collapsed} className="inline">
@@ -380,7 +450,7 @@ export default function Workspace({
         )}
         {!collapsed && (
           <div className="folioGroup">
-            {list.map((x, i) =>
+            {list.map((x) =>
               'platform_id' in x ? (
                 <Row
                   key={x.id}
@@ -394,12 +464,12 @@ export default function Workspace({
                 />
               ) : (
                 <DirectoryRow
+                  menuFor={menuFor}
                   entry={x}
                   query={text}
                   key={x.id}
-                  index={i}
                   count={'url' in x ? x.account_count : counts.get(x.id) || 0}
-                  open={() => browse(kind, x.id)}
+                  open={() => browse('links' in x ? 'project' : 'platform', x.id)}
                   edit={edit}
                 />
               ),
@@ -409,7 +479,6 @@ export default function Workspace({
       </section>
     )
   }
-  const filteredExceptSort = Object.entries(filters).some(([key, v]) => key !== 'sort' && v)
   function content() {
     if (phase !== 'ready')
       return (
@@ -440,6 +509,9 @@ export default function Workspace({
         </div>
       )
     }
+    if (matchesDescription && !rows.length) return null
+    if(directory && directoryGroups.length && !folder && (items.length || !text))
+      return <GroupTree<Entry> actions={folderActions} query={text} matching={new Set(items.map(x=>x.id))} render={(list,name)=>renderGroup(name,Folder,list)}/>
     if (!(directory ? items : rows).length) {
       const reset = q || filtered
       return (
@@ -473,7 +545,8 @@ export default function Workspace({
         </div>
       )
     }
-    if (page === 'projects') return renderGroup('项目目录', Folder, items)
+    if (folder) return <FolderContents actions={folderActions} id={folder.id} disabled={!!text}>{renderGroup(folder.name,Folder,items)}</FolderContents>
+    if (directory) return renderGroup(noun+'目录', page==='projects'?Folder:Layers3, items)
     if (!directory && filters.sort === 'platform' && !pl) {
       const map = new Map<number, Account[]>()
       for (const a of rows) {
@@ -483,19 +556,22 @@ export default function Workspace({
       }
       return platforms.map((p) => renderGroup(p.name, Layers3, map.get(p.id) || [], p.id))
     }
+    if (ungrouped || filters.sort === 'manual')
+      return renderGroup(pl || pr ? '关联账号' : '账号列表', Layers3, rows)
     if (!directory && (pl || filters.sort))
       return renderGroup(pl ? '关联账号' : '排序结果', Layers3, rows)
     return sections.map(([name, I], index) =>
       renderGroup(
         name,
         I,
-        directory
-          ? items.filter((x) => sectionIndex(x.name) === index)
-          : rows.filter((a) => sectionIndex(pls.get(a.platform_id)!.name) === index),
+        rows.filter((a) => sectionIndex(pls.get(a.platform_id)!.name) === index),
       ),
     )
   }
-  const nav = <Navigation data={data} id={id} page={page} edit={edit} browse={browse} />
+  const nav = (
+    <Navigation menuFor={menuFor} data={data} id={id} page={page} edit={edit} browse={browse}
+      manage={(kind) => open(kind === 'project' ? 'projects-manager' : 'manager')} />
+  )
   const more = (
     <div className="sideFoot">
       <Btn i={Settings2} onClick={() => open('manager')}>
@@ -526,7 +602,8 @@ export default function Workspace({
   }
   const scoped = !directory && !!(group || pr || q || filtered)
   return (
-    <>
+    <ProjectGroups.Provider value={projectFolders.actions}>
+    <PlatformGroups.Provider value={platformFolders.actions}>
       <div className="vault h-full" {...(legacy && !newPlatform ? { inert: '' } : {})}>
         <div className={cn('app E', dark && 'dark')}>
           <div className="native fusion">
@@ -558,7 +635,6 @@ export default function Workspace({
                 <div className="searchbox">
                   <Icon i={Search} size={16} />
                   <input
-                    ref={search}
                     type="search"
                     value={q}
                     aria-label={serviceView ? '搜索服务' : directory ? '搜索' + noun : '搜索账号'}
@@ -566,8 +642,10 @@ export default function Workspace({
                       serviceView
                         ? '搜索服务、地址、部署位置或账号'
                         : directory
-                          ? '搜索' + noun + (page === 'projects' ? '、网址或路径' : '或网址')
-                          : '搜索账号、平台、项目或地址'
+                          ? '搜索' + noun + (!folder && directoryGroups.length ? '、分组' : '') + '、说明或地址'
+                          : page === 'group' && !group && !mode && !filteredExceptSort
+                            ? '搜索账号、平台、项目、说明或地址'
+                            : '搜索账号、平台、项目或地址'
                     }
                     onChange={(e) => {
                       query(e.target.value)
@@ -583,9 +661,10 @@ export default function Workspace({
                         choose([])
                       }}
                     />
-                  ) : (
-                    <kbd>Ctrl K</kbd>
-                  )}
+                  ) : null}
+                  <button className="findLauncher" title="全局搜索 (Ctrl + K)" aria-label="全局搜索" onClick={() => open('find')}>
+                    <kbd>Ctrl K</kbd><Icon i={Command} size={17} />
+                  </button>
                 </div>
                 <div className="toolset">
                   {serviceView && pr ? (
@@ -593,6 +672,7 @@ export default function Workspace({
                       <Btn
                         i={Settings2}
                         label="编辑项目"
+                        title="编辑"
                         onClick={() => edit({ kind: 'project', entry: pr })}
                       />
                       <Btn i={Plus} cls="primary" onClick={() => servicePanel()}>
@@ -601,9 +681,8 @@ export default function Workspace({
                     </>
                   ) : directory ? (
                     <>
-                      {page === 'platforms' && (
-                        <Btn label="管理平台" i={Settings2} onClick={() => open('manager')} />
-                      )}
+                      <Btn label={folder?'分组操作':'新建分组'} i={folder?Ellipsis:FolderPlus} onClick={e=>folder?folderActions.menu(e,folder):folderActions.edit({type:'edit'})}/>
+                      <Btn label={'管理'+noun} i={Settings2} onClick={() => open(page==='platforms'?'manager':'projects-manager')} />
                       <Btn cls="primary" i={Plus} onClick={() => edit({ kind })}>
                         新建{noun}
                       </Btn>
@@ -702,6 +781,15 @@ export default function Workspace({
                     onEdit={() => open('cover')}
                     close={close}
                   />
+                  {pr?.directory && <ProjectDirectory project={pr} key={`directory-${pr.id}`} />}
+                  {pr?.description && (
+                    <Description
+                      key={`description-${pr.id}`}
+                      value={pr.description}
+                      edit={() => edit({ kind: 'project', entry: pr, focusDescription: true })}
+                    />
+                  )}
+                  {pr && <ProjectFields project={pr} key={`fields-${pr.id}-${pr.revision}`} />}
                   {pr && (
                     <div className="serviceTabs">
                       <button aria-pressed={!linked} onClick={() => switchProjectTab(false)}>
@@ -739,6 +827,12 @@ export default function Workspace({
                       <Icon i={X} size={14} />
                     </button>
                   )}
+                  {phase === 'ready' && matchesDescription > 0 && (
+                    <>
+                      {renderGroup('平台说明', Layers3, matchedPlatforms)}
+                      {renderGroup('项目说明', Folder, matchedProjects)}
+                    </>
+                  )}
                   {serviceView && pr ? (
                     <ServiceList
                       project={pr}
@@ -755,6 +849,26 @@ export default function Workspace({
             </section>
           </div>
 
+          {menu}
+          {projectFolders.ui}
+          {platformFolders.ui}
+          {!panel && notice}
+          {panel === 'find' && <QuickFind data={data} close={close} select={(entry,editing) => {
+            if (editing) {
+              if (entry.kind === '账号') return add(entry.a)
+              if (entry.kind === '平台') return edit({kind:'platform',entry:entry.platform})
+              if (entry.kind === '项目') return edit({kind:'project',entry:entry.p})
+            }
+            if (entry.kind === '账号') {
+              clearSelection()
+              detail(entry.a.id)
+              open('detail')
+            } else if (entry.kind === '平台') browse('platform', entry.platform.id)
+            else {
+              browse('project', entry.p.id)
+              if (entry.kind === '服务') servicePanel(entry.s,editing)
+            }
+          }} />}
           {panel === 'service' && pr && (
             <ServicePanel
               project={pr}
@@ -817,9 +931,11 @@ export default function Workspace({
                 <Btn i={Download} disabled={!directory && !rows.length} onClick={() => open('export')}>
                   导出账号
                 </Btn>
+                <Btn i={Folder} onClick={() => open('projects-manager')}>管理项目</Btn>
                 <Btn i={Settings2} onClick={() => open('manager')}>
                   管理平台
                 </Btn>
+                <Btn i={Trash2} onClick={()=>open('trash')}>回收站</Btn>
                 {desktop && (
                   <Btn
                     i={FolderOpen}
@@ -871,18 +987,25 @@ export default function Workspace({
           {panel === 'filter' && (
             <Filter
               page={page}
-              filters={filters}
+              filters={ungrouped ? { ...filters, sort: 'manual' } : filters}
               data={data}
               close={close}
               apply={(f) => {
-                apply(f)
+                if (allAccounts && (!f.sort || f.sort === 'manual')) {
+                  const next = f.sort === 'manual'
+                  rememberFlat(next)
+                  try { localStorage.setItem('am:flat-accounts', next ? '1' : '0') } catch { /* Session only */ }
+                  apply({ ...f, sort: '' })
+                } else apply(f)
                 choose([])
                 close()
               }}
             />
           )}
+          {panel==='projects-manager' && <ProjectManager projects={projects} close={close} changed={load} edit={entry=>edit({kind:'project',entry})}/>}
+          {panel==='trash' && <TrashPanel projects={projects} platforms={platforms} close={close} changed={load}/>}
           {panel === 'manager' && (
-            <PlatformManager platforms={platforms} onClose={close} onChanged={load} />
+            <PlatformManager notice={notice} platforms={platforms} onClose={close} onChanged={load} />
           )}
           {newPlatform && (
             <PlatformEditor
@@ -896,6 +1019,7 @@ export default function Workspace({
           )}
           {panel === 'address' && target.kind === 'platform' && (
             <PlatformEditor
+              groupId={target.groupId}
               entry={target.entry && 'url' in target.entry ? target.entry : undefined}
               close={back}
               saved={() => {
@@ -906,6 +1030,10 @@ export default function Workspace({
           )}
           {panel === 'address' && target.kind === 'project' && (
             <ProjectEditor
+              groups={data.groups}
+              groupId={target.groupId}
+              newIconSlot={Math.min(4, projects.reduce((last,p)=>Math.max(last,p.icon_slot),-1) + 1)}
+              focusDescription={target.focusDescription}
               entry={target.entry && 'links' in target.entry ? target.entry : undefined}
               close={back}
               changed={(removed) => {
@@ -945,19 +1073,19 @@ export default function Workspace({
                     cls="destructive"
                     disabled={pending || (!a && !ids.length)}
                     onClick={() =>
-                      mutate(() => (a ? api.deleteAccount(a.id) : api.bulkDelete(ids)), '已删除账号')
+                      mutate(() => (a ? api.deleteAccount(a.id) : api.bulkDelete(ids)), '')
                     }
                   >
-                    确认删除
+                    移入回收站
                   </Btn>
                 </>
               }
             >
               <p>
                 {pr ? (
-                  '此操作会永久删除平台账号。若只想解除项目关联，请返回列表，在多选中点击「解除关联」。'
+                  '账号将移入回收站，30 天内可以恢复。若只想解除项目关联，请返回列表，在多选中点击「解除关联」。'
                 ) : (
-                  <>确定删除{a ? '此账号' : '所选的 ' + ids.length + ' 个账号'}？删除后无法恢复。</>
+                  <>确定删除{a ? '此账号' : '所选的 ' + ids.length + ' 个账号'}？移入回收站后保留 30 天。</>
                 )}
               </p>
               {failure && <p className="bad">{failure}</p>}
@@ -1024,7 +1152,7 @@ export default function Workspace({
           }}
         >
           {panel === 'edit' && <AccountForm {...formProps} account={editing} onSaved={load} />}
-          {panel === 'import' && <ImportDialog {...formProps} onImported={load} />}
+          {panel === 'import' && <ImportDialog accounts={accounts} {...formProps} onImported={load} />}
           {panel === 'export' && (
             <ExportDialog
               selectionLabel={!ids.length && scoped ? '当前列表' : '当前所选'}
@@ -1036,6 +1164,7 @@ export default function Workspace({
           )}
         </div>
       )}
-    </>
+    </PlatformGroups.Provider>
+    </ProjectGroups.Provider>
   )
 }

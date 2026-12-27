@@ -1,3 +1,5 @@
+import { accountOrder, reorder } from '../reorder'
+import { recycleAccounts } from './trash'
 import { changeProjects, projectIds, replaceProjects } from '../account-projects'
 import { validProject } from './projects'
 import { Router } from 'express'
@@ -9,6 +11,7 @@ import { computeTotp } from '../totp'
 export const accountsRouter = Router()
 
 accountsRouter.use(requireUnlock)
+accountsRouter.post('/reorder', reorder('accounts'))
 
 function projectsFrom(body: { project_id?: unknown; project_ids?: unknown }) {
   const ids =
@@ -90,7 +93,7 @@ accountsRouter.get('/', (req, res) => {
   const rows = db
     .prepare(
       `SELECT a.* FROM accounts a ${whereSql}
-       ORDER BY a.updated_at DESC, a.id DESC`,
+       ORDER BY ${accountOrder}`,
     )
     .all(...params) as AccountRow[]
 
@@ -346,12 +349,12 @@ accountsRouter.put('/:id', (req, res) => {
 /** 删除 */
 accountsRouter.delete('/:id', (req, res) => {
   const id = Number(req.params.id)
-  const info = db.prepare(`DELETE FROM accounts WHERE id = ?`).run(id)
-  if (info.changes === 0) {
+  const trashIds = recycleAccounts([id],req.key!)
+  if (!trashIds.length) {
     res.status(404).json({ error: '账号不存在' })
     return
   }
-  res.json({ ok: true })
+  res.json({ ok: true,trashIds })
 })
 
 /** 批量删除：body.ids = number[] */
@@ -361,16 +364,8 @@ accountsRouter.post('/bulk-delete', (req, res) => {
     res.status(400).json({ error: 'ids 必须是非空数组' })
     return
   }
-  const stmt = db.prepare(`DELETE FROM accounts WHERE id = ?`)
-  const tx = db.transaction((list: number[]) => {
-    let n = 0
-    for (const x of list) {
-      n += stmt.run(Number(x)).changes
-    }
-    return n
-  })
-  const deleted = tx(ids)
-  res.json({ ok: true, deleted })
+  const trashIds = recycleAccounts(ids.map(Number),req.key!)
+  res.json({ ok: true, deleted:trashIds.length,trashIds })
 })
 
 // 单独修改项目归属，不从列表回传凭证。任一账号已不存在时整批取消。

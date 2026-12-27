@@ -124,7 +124,43 @@ function migrate() {
   const projectCols = db.pragma('table_info(projects)') as { name: string }[]
   if (!projectCols.some((c) => c.name === 'expires_at'))
     db.exec('ALTER TABLE projects ADD COLUMN expires_at INTEGER')
-  if (Number(getMeta('schema_version') ?? 0) < 8) setMeta('schema_version', '8')
+  if (!platformCols.some((c) => c.name === 'description'))
+    db.exec('ALTER TABLE platforms ADD COLUMN description TEXT')
+  if (!projectCols.some((c) => c.name === 'description'))
+    db.exec('ALTER TABLE projects ADD COLUMN description TEXT')
+  if (!projectCols.some((c) => c.name === 'avatar'))
+    db.exec('ALTER TABLE projects ADD COLUMN avatar TEXT')
+  if (!projectCols.some((c) => c.name === 'icon_slot')) {
+    // Preserve the four original positional icons, including gaps in existing IDs.
+    db.exec('ALTER TABLE projects ADD COLUMN icon_slot INTEGER NOT NULL DEFAULT 4')
+    const first = db.prepare('SELECT id FROM projects ORDER BY id LIMIT 4').all() as { id: number }[]
+    const assign = db.prepare('UPDATE projects SET icon_slot=? WHERE id=?')
+    first.forEach(({ id }, slot) => assign.run(slot, id))
+  }
+  if (!projectCols.some((c) => c.name === 'directory'))
+    db.exec('ALTER TABLE projects ADD COLUMN directory TEXT')
+  if (!projectCols.some(c => c.name === 'fields'))
+    db.exec('ALTER TABLE projects ADD COLUMN fields TEXT')
+  if (!projectCols.some(c => c.name === 'sort_order')) {
+    db.exec('ALTER TABLE projects ADD COLUMN sort_order INTEGER NOT NULL DEFAULT 0')
+    db.exec('UPDATE projects SET sort_order=id')
+  }
+  db.exec(`CREATE TABLE IF NOT EXISTS trash (
+    id INTEGER PRIMARY KEY AUTOINCREMENT, deleted_at INTEGER NOT NULL, payload TEXT NOT NULL
+  );
+  CREATE INDEX IF NOT EXISTS idx_trash_date ON trash(deleted_at);`)
+  if (!accountColumnNames.has('sort_order')) db.exec('ALTER TABLE accounts ADD COLUMN sort_order INTEGER')
+  db.exec(`CREATE TABLE IF NOT EXISTS project_groups (
+    id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, icon TEXT NOT NULL, sort_order INTEGER NOT NULL
+  )`)
+  if (!projectCols.some(c => c.name === 'group_id'))
+    db.exec('ALTER TABLE projects ADD COLUMN group_id INTEGER REFERENCES project_groups(id) ON DELETE SET NULL')
+  db.exec(`CREATE TABLE IF NOT EXISTS platform_groups (
+    id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, icon TEXT NOT NULL, sort_order INTEGER NOT NULL
+  )`)
+  if (!platformCols.some(c => c.name === 'group_id'))
+    db.exec('ALTER TABLE platforms ADD COLUMN group_id INTEGER REFERENCES platform_groups(id) ON DELETE SET NULL')
+  if (Number(getMeta('schema_version') ?? 0) < 16) setMeta('schema_version', '16')
 }
 
 db.transaction(migrate)()

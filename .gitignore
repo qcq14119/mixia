@@ -6,6 +6,7 @@ WebView/
 密匣/
 .mixia-*.tmp
 storage/
+*.mixia
 backups/
 backup/
 *.db*

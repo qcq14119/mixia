@@ -27,8 +27,7 @@
 .vault .avatarBlock input[hidden] {
   display: none;
 }
-.vault .avatarPreview,
-.vault .changeAvatar {
+.vault .avatarPreview {
   position: relative;
   flex: none;
 }
@@ -64,14 +63,49 @@
 .vault .avatarButtons .btn:first-child {
   color: var(--link);
 }
+.vault .avatarPicker {
+  min-width: 0;
+}
 .vault .avatarHelp {
+  display: block;
+  margin-top: 9px;
+}
+.vault .platformForm .avatarPicker {
   margin-bottom: 18px;
+}
+.vault .brand.projectGlyph {
+  color: var(--link);
+  background: var(--tint);
+}
+.vault .brand.projectGlyph svg {
+  width: 54%;
+  height: 54%;
+}
+.vault .projectGlyphGrid {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: repeat(auto-fit, minmax(32px, 1fr));
+  gap: 3px;
+  padding-bottom: 5px;
+  margin-bottom: 4px;
+  border-bottom: var(--hair);
+}
+.vault .iconGrid:has(.projectGlyphGrid) {
+  max-height: min(230px, 31dvh);
+}
+.vault .iconGrid button > svg {
+  color: var(--link);
+}
+.vault .iconGrid button:hover {
+  background: var(--tint);
+}
+.vault .platformForm .folderSelect {
+  margin-top: 16px;
+  font-size: 1em;
+  gap: 6px;
 }
 .vault .platformForm > label {
   margin-bottom: 6px;
-}
-.vault .platformForm .iconChoices {
-  margin: 0 0 16px;
 }
 .vault .suggestions {
   flex-wrap: wrap;
@@ -158,7 +192,6 @@
 }
 .vault .platformRows {
   max-height: min(54dvh, 510px);
-  scrollbar-width: thin;
 }
 .vault .platformRows p {
   text-align: center;
@@ -186,34 +219,17 @@
   width: 22px;
   border-radius: 5px;
 }
-.vault .changeAvatar {
+.vault .platformRow > .brand {
   margin-inline: 3px 4px;
 }
-.vault .changeAvatar > span:last-child {
-  position: absolute;
-  inset: 0;
-  display: grid;
-  place-items: center;
-  color: white;
-  border-radius: 10px;
-  background: rgb(22 36 56 / 0.64);
-  opacity: 0;
-  transition: opacity var(--trans);
-}
-.vault .changeAvatar:is(:hover, :focus-visible) > span:last-child {
-  opacity: 1;
-}
-.vault .platformRow .platformRename {
+.vault .platformRow .platformLabel {
   min-width: 0;
   flex: 1;
   padding: 6px 7px;
-  background: transparent;
-  border-color: transparent;
-  font-size: 1em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   font-weight: 550;
-}
-.vault .platformRow .platformRename:hover {
-  background: var(--faint);
 }
 .vault .platformRow small {
   margin-right: 5px;
@@ -236,14 +252,12 @@
     gap: 2px;
     padding: 8px 0;
   }
-  .vault .changeAvatar {
+  .vault .platformRow > .brand {
     margin-inline: 1px;
-  }
-  .vault .changeAvatar .brand {
     width: 30px;
     height: 30px;
   }
-  .vault .platformRow .platformRename {
+  .vault .platformRow .platformLabel {
     font-size: 0.94em;
     padding-inline: 4px;
   }

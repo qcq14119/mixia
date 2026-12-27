@@ -166,7 +166,7 @@ export default function ExportDialog({
               {(
                 [
                   { v: 'txt', label: '---- 文本', hint: '便于再导入' },
-                  { v: 'json', label: 'JSON', hint: '全字段备份' },
+                  { v: 'json', label: 'JSON', hint: '仅账号字段' },
                   { v: 'csv', label: 'CSV', hint: '表格查看' },
                 ] as Array<{ v: ExportFormat; label: string; hint: string }>
               ).map((f) => (

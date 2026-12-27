@@ -7,6 +7,7 @@ import type {
   ImportPreviewResponse,
   Platform,
   Project,
+  ProjectGroup,
   Website,
   ServiceInput,
   StatusResponse,
@@ -54,7 +55,7 @@ interface RequestOptions {
   raw?: boolean
 }
 
-async function request<T>(path: string, opts: RequestOptions = {}): Promise<T> {
+export async function request<T>(path: string, opts: RequestOptions = {}): Promise<T> {
   const headers: Record<string, string> = {}
   if (opts.body !== undefined) headers['Content-Type'] = 'application/json'
   if (token) headers['Authorization'] = `Bearer ${token}`
@@ -96,7 +97,10 @@ async function request<T>(path: string, opts: RequestOptions = {}): Promise<T> {
 
   // 某些接口可能无 body
   const text = await res.text()
-  return (text ? JSON.parse(text) : {}) as T
+  const result=text ? JSON.parse(text) : {}
+  if (result?.trashIds?.length && !result.migrated)
+    window.dispatchEvent(new CustomEvent('mixia-recycle',{detail:result.trashIds}))
+  return result as T
 }
 
 async function toError(res: Response): Promise<ApiError> {
@@ -121,10 +125,10 @@ export const api = {
     request<{ ok: boolean }>('/change-password', { method: 'POST', body: { currentPassword, newPassword } }),
   lock: () => request<{ ok: boolean }>('/lock', { method: 'POST' }),
 
-  listProjects: () => request<{ projects: Project[] }>('/projects'),
+  listProjects: () => request<{ projects: Project[]; groups: ProjectGroup[] }>('/projects'),
   saveProject: (
     id: number | null,
-    data: { name: string; links: Website[]; expires_at: number | null; revision?: string },
+    data: { name: string; group_id?: number | null; fields?: Project['fields']; directory?: string | null; avatar?: string | null; description?: string; links: Website[]; expires_at: number | null; revision?: string },
   ) =>
     request<{ id: number }>(id ? '/projects/' + id : '/projects', {
       method: id ? 'PUT' : 'POST',
@@ -138,6 +142,13 @@ export const api = {
     request<{ password: string }>(
       '/projects/' + project.id + '/services/' + index + '/password?revision=' + project.revision,
     ),
+  projectSecret: (p: Project, index: number) =>
+    request<{value: string}>(`/projects/${p.id}/fields/${index}?revision=${p.revision}`),
+  openProjectDirectory: (project: Project) =>
+    request<DirectoryOpenResult>('/projects/' + project.id + '/directory/open', {
+      method: 'POST',
+      body: { revision: project.revision },
+    }),
   openServiceDirectory: (project: Project, index: number, addrIndex = 0) =>
     request<DirectoryOpenResult>('/projects/' + project.id + '/services/' + index + '/open', {
       method: 'POST',
@@ -156,15 +167,15 @@ export const api = {
   favorite: (id: number, favorite: boolean) =>
     request<{ ok: boolean }>('/accounts/' + id + '/favorite', { method: 'PATCH', body: { favorite } }),
   // ---- 平台 ----
-  listPlatforms: () => request<{ platforms: Platform[] }>('/platforms'),
-  createPlatform: (name: string, avatar: string, url?: string | null) =>
+  listPlatforms: () => request<{ platforms: Platform[]; groups: ProjectGroup[] }>('/platforms'),
+  createPlatform: (name: string, avatar: string, url?: string | null, description?: string, group_id?: number | null) =>
     request<{ platform: Platform }>('/platforms', {
       method: 'POST',
-      body: { name, avatar, url },
+      body: { name, avatar, url, description, group_id },
     }),
   updatePlatform: (
     id: number,
-    patch: { url?: string | null; name?: string; avatar?: string; sort_order?: number },
+    patch: { group_id?: number | null; previous_group_id?: number | null; description?: string; url?: string | null; name?: string; avatar?: string; sort_order?: number },
   ) => request<{ ok: boolean }>(`/platforms/${id}`, { method: 'PUT', body: patch }),
   reorderPlatforms: (order: number[]) =>
     request<{ ok: boolean }>('/platforms/reorder', {
@@ -257,7 +268,7 @@ export const api = {
     defaultStatus?: string | null
     defaultSource?: string | null
   }) =>
-    request<{ ok: boolean; inserted: number }>('/import/commit', {
+    request<{ ok: boolean; inserted: number; skipped: number }>('/import/commit', {
       method: 'POST',
       body: payload,
     }),

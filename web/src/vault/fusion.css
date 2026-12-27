@@ -1111,20 +1111,10 @@
   transform: none;
   color: var(--link);
 }
-.vault .folioOpen .brand,
-.vault .folderIcon {
+.vault .folioOpen .brand {
   border-radius: calc(0.74 * var(--r));
   box-shadow: 0 1px 5px #12224c13;
   border: var(--line) solid #18253410;
-}
-.vault .folderIcon {
-  display: grid;
-  place-items: center;
-  color: var(--link);
-  background: var(--tint);
-  width: 39px;
-  height: 39px;
-  flex: none;
 }
 .vault .purpose {
   font-weight: var(--weight);
@@ -1364,8 +1354,7 @@
   .vault .folioOpen {
     gap: 9px;
   }
-  .vault .folioOpen .brand,
-  .vault .folderIcon {
+  .vault .folioOpen .brand {
     width: 33px;
     height: 33px;
   }

@@ -310,6 +310,7 @@ export default function AccountForm({
             </button>
           </div>
           <input
+            data-reveal-control="external"
             type={reveal ? 'text' : 'password'}
             value={form.password}
             onChange={(e) => set('password', e.target.value)}
@@ -330,6 +331,7 @@ export default function AccountForm({
           {/* 2FA 密钥 */}
           <label className={labelCls}>2FA 密钥（base32）</label>
           <input
+            data-reveal-control="external"
             type={reveal ? 'text' : 'password'}
             autoComplete="off"
             value={form.totp_secret}

@@ -146,6 +146,8 @@ export function Modal({
       ref={d}
       className={cn(drawer && 'drawer', wide && 'wide', small && 'small')}
       onCancel={(e) => {
+        // File inputs also bubble a cancel event when their picker is dismissed.
+        if (e.target !== e.currentTarget) return
         e.stopPropagation()
         e.preventDefault()
         close()
@@ -293,7 +295,7 @@ export function displayAddress(value: string): string {
 
 export async function triggerDirectoryOpen(
   project: Project | undefined,
-  index: number | undefined,
+  index: number | 'project' | undefined,
   path: string,
   toast: ReturnType<typeof useToast>,
   addrIndex = 0,
@@ -304,7 +306,9 @@ export async function triggerDirectoryOpen(
     return
   }
   try {
-    const res = await api.openServiceDirectory(project, index, addrIndex)
+    const res = index === 'project'
+      ? await api.openProjectDirectory(project)
+      : await api.openServiceDirectory(project, index, addrIndex)
     if (res.opened) {
       toast.success('已请求打开本地目录')
       return

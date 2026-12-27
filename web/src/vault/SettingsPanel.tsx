@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react'
-import { ArrowUpRight, ChevronRight, Monitor, KeyRound, RefreshCw, CalendarClock } from 'lucide-react'
+import { BackupPanel } from './BackupPanel'
+import { Archive, ArrowUpRight, ChevronRight, Monitor, KeyRound, RefreshCw, CalendarClock } from 'lucide-react'
 import { version } from '../../package.json'
 import { api, desktop } from '../api'
 import { Btn, Icon, Modal } from './ui'
@@ -10,6 +11,8 @@ type Props = { close: () => void; changed: () => void }
 
 export function SettingsPanel({ close, changed, updates }: Props & { updates?: UpdateState }) {
   const [editing, edit] = useState(false)
+  const [backup, showBackup] = useState(false)
+  if (backup) return <BackupPanel close={close} back={() => showBackup(false)} />
   if (editing) return <PasswordPanel close={close} back={() => edit(false)} changed={changed} />
   const build = '__mixiaBuild' in window && typeof window.__mixiaBuild === 'string' ? window.__mixiaBuild : ''
   const preview = '__mixiaPreview' in window && window.__mixiaPreview === true
@@ -29,6 +32,9 @@ export function SettingsPanel({ close, changed, updates }: Props & { updates?: U
         <div className="settingsRows">
           <Btn i={KeyRound} onClick={() => edit(true)}>
             修改主密码 <Icon i={ChevronRight} />
+          </Btn>
+          <Btn i={Archive} onClick={() => showBackup(true)}>
+            备份与恢复 <Icon i={ChevronRight} />
           </Btn>
           {desktop ? (
             <>

@@ -1,0 +1,77 @@
+.vault .backupPanel,
+.vault .backupPanel section {
+  display: grid;
+  gap: 14px;
+  min-width: 0;
+}
+.vault .backupPanel section + section {
+  border-top: var(--hair);
+  padding-top: 16px;
+}
+.vault .backupPanel h4,
+.vault .backupPanel label,
+.vault .backupActions,
+.vault .backupFile {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.vault .backupPanel h4 svg {
+  color: var(--link);
+}
+.vault .backupPanel small {
+  display: block;
+  color: var(--muted);
+  line-height: 1.6;
+}
+.vault .backupPanel label:has(input[type='password']) {
+  display: grid;
+}
+.vault .backupPanel input[hidden] {
+  display: none;
+}
+.vault .backupPanel input[type='checkbox'] {
+  width: 16px;
+  height: 16px;
+  padding: 0;
+  accent-color: var(--primary);
+}
+.vault .backupPanel select {
+  width: 108px;
+}
+.vault .backupPanel .backupFile > div {
+  flex: 1;
+}
+.vault .backupPanel .backupActions .btn {
+  flex: 1;
+  padding-inline: 6px;
+}
+.vault .backupPath {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.vault .backupPath small {
+  flex: 1;
+  overflow-wrap: anywhere;
+}
+.vault .backupPath .btn {
+  color: var(--link);
+  font-size: 0.92em;
+  padding: 6px;
+}
+.vault .backupCounts {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  padding: 15px 0;
+  text-align: center;
+  background: var(--faint);
+  border-radius: var(--r);
+}
+.vault .backupCounts strong {
+  font-size: 1.3em;
+}
+.vault .backupCounts div + div {
+  border-left: var(--hair);
+}

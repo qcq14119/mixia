@@ -68,12 +68,15 @@
 .vault .credential .absolute {
   color: var(--muted);
 }
-.vault .sideScroll {
-  scrollbar-width: thin;
-  scrollbar-color: transparent transparent;
+.vault .sideScroll,
+.vault .folioScroll,
+.vault .platformRows {
+  scrollbar-width: none;
 }
-.vault .sideScroll:hover {
-  scrollbar-color: var(--stroke) transparent;
+.vault .sideScroll::-webkit-scrollbar,
+.vault .folioScroll::-webkit-scrollbar,
+.vault .platformRows::-webkit-scrollbar {
+  display: none;
 }
 .vault .siteLinks .visit,
 .vault .directoryLinks .visit {

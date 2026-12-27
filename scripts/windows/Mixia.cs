@@ -12,8 +12,8 @@ using System.Windows.Forms;
 [assembly: AssemblyTitle("密匣")]
 [assembly: AssemblyProduct("Mixia · 密匣")]
 [assembly: AssemblyDescription("个人账号与项目管理")]
-[assembly: AssemblyVersion("1.2.4.0")]
-[assembly: AssemblyInformationalVersion("1.2.4")]
+[assembly: AssemblyVersion("1.3.0.0")]
+[assembly: AssemblyInformationalVersion("1.3.0")]
 
 internal static class Mixia {
     [STAThread]
@@ -238,6 +238,7 @@ internal sealed class Tray : ApplicationContext {
             if (locked && window != null && (!window.Visible || window.WindowState == FormWindowState.Minimized)) Discard();
             if (window == null) {
                 window = new VaultWindow(url, home, runtime, logo, Fallback, delegate { ShellOpen(data); });
+                window.ChangeBackupLocation = Send;
             }
             window.Present();
         } catch { Fallback(); }

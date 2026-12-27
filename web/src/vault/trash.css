@@ -1,0 +1,114 @@
+.vault dialog:has(.trashBody) {
+  width: min(600px, 95vw);
+}
+.vault .trashTools,
+.vault .trashRow,
+.vault .trashAll,
+.vault .undoTrash {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.vault .trashTools select {
+  width: 112px;
+}
+.vault .trashTools .searchbox {
+  min-width: 0;
+}
+.vault .trashAll {
+  font-size: 0.92em;
+  color: var(--muted);
+  margin: 16px 0 6px;
+}
+.vault .trashList {
+  max-height: 49dvh;
+}
+.vault .trashRow {
+  padding: 12px 0;
+  border-bottom: var(--hair);
+}
+.vault .trashRow > svg,
+.vault .trashRow .btn.icon:first-of-type {
+  color: var(--link);
+}
+.vault .trashRow .btn.icon:last-of-type:hover {
+  color: #df4646;
+}
+.vault .trashRow .btn.icon {
+  width: 29px;
+  min-height: 29px;
+}
+.vault .trashLabel {
+  flex: 1;
+  min-width: 0;
+}
+.vault .trashLabel > * {
+  display: block;
+  line-height: 1.6;
+}
+.vault .trashStatus {
+  margin-right: auto;
+}
+.vault .trashConfirm {
+  overflow-wrap: anywhere;
+}
+.vault .trashConfirm select {
+  margin-top: 14px;
+}
+.vault .trashBody input[type='checkbox'] {
+  height: 15px;
+  width: 15px;
+  accent-color: var(--link);
+  padding: 0;
+}
+.vault .trashEmpty {
+  display: grid;
+  justify-items: center;
+  text-align: center;
+  gap: 12px;
+  padding: 48px 0;
+  color: var(--muted);
+}
+.vault .undoTrash {
+  position: fixed;
+  bottom: 22px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 99;
+  background: #202939;
+  color: white;
+  padding: 5px 9px 5px 16px;
+  box-shadow: 0 5px 20px #07132d26;
+  border-radius: 12px;
+  white-space: nowrap;
+}
+.vault .undoTrash .btn {
+  color: #9ecbff;
+  font-size: 0.98em;
+}
+.vault .undoTrash .btn:hover {
+  background: #ffffff12;
+}
+.vault .managePlatforms .undoTrash {
+  position: relative;
+  bottom: 0;
+  width: max-content;
+  margin: 10px 0 0;
+}
+@media (max-width: 500px) {
+  .vault .trashRow {
+    gap: 4px;
+  }
+  .vault .trashRow > svg {
+    display: none;
+  }
+  .vault .trashTools select {
+    width: 93px;
+  }
+  .vault .trashDays {
+    font-size: 11px;
+  }
+  .vault .trashBody input[type='checkbox'] {
+    margin-right: 4px;
+  }
+}

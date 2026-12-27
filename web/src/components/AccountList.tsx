@@ -190,6 +190,7 @@ export default function AccountList({
         !ordered.find((g) => g.platform.id === a.platform_id)
       ) {
         const fallback: Platform = {
+          group_id: null,
           id: a.platform_id,
           name: a.platform_name ?? '未分类',
           url: null,

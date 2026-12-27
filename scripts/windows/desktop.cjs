@@ -39,6 +39,12 @@ function run() {
   })
   const input = readline.createInterface({ input: process.stdin, terminal: false })
   input.on('line', line => {
+    const folder = /^backup ([a-f0-9]{32}) ([A-Za-z0-9+/=]*)$/.exec(line)
+    if (folder) {
+      const { withUnlockedKey } = require('./server/dist/session.js')
+      const { selectFolder } = require('./server/dist/backup.js')
+      withUnlockedKey(key => selectFolder(key,folder[1],Buffer.from(folder[2],'base64').toString('utf8')))
+    }
     if (line === 'lock') clearSession()
     if (/^timeout (5|15|30|60|120)$/.test(line)) {
       process.env.LOCK_TIMEOUT_MIN = line.slice(8)

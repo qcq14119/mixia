@@ -22,6 +22,7 @@ import {
   MapPin,
   Search,
 } from 'lucide-react'
+import { AddressInput } from './ProjectDirectory'
 import { api } from '../api'
 import { copyText } from '../utils'
 import { useToast } from '../Toast'
@@ -146,7 +147,7 @@ export function ServiceList({
       <div className="empty">
         <Icon i={query ? Search : Boxes} size={30} />
         <h3>{query ? '没有匹配的服务' : '还没有服务'}</h3>
-        {!query && <p>从一个管理面板、网站地址或本地项目目录开始，登录信息选填。</p>}
+        {!query && <p>可以添加管理面板、网站或服务所在的文件夹，登录信息选填。</p>}
         <Btn i={query ? Search : Plus} cls="outline" onClick={query ? clear : add}>
           {query ? '清空搜索' : '新增服务'}
         </Btn>
@@ -285,7 +286,7 @@ export function ServicePanel({
       }
       if (!urls.length) return warn('请填写至少一条服务地址。')
     }
-    if (remove && !window.confirm('删除此服务及其独立账密？关联的平台账号不会受到影响。')) return
+    if (remove && !window.confirm('将此服务及其独立账密移入回收站？30 天内可恢复，关联的平台账号不受影响。')) return
     wait(true)
     try {
       if (remove && item) await api.deleteService(project, item.index)
@@ -301,7 +302,7 @@ export function ServicePanel({
           note,
           password: clear ? '' : password || undefined,
         })
-      toast.success(remove ? '已删除服务' : '服务已保存')
+      if(!remove)toast.success('服务已保存')
       changed()
     } catch (e) {
       warn(msg(e))
@@ -468,7 +469,7 @@ export function ServicePanel({
                     warn('')
                   }}
                 />
-                <input
+                <AddressInput
                   className="svcAddrValue"
                   id={'svcAddr' + idx}
                   required={idx === 0 && addresses.every((x) => !x.url.trim())}
@@ -476,9 +477,9 @@ export function ServicePanel({
                   placeholder="网址或本地目录"
                   maxLength={4096}
                   value={addr.url}
-                  onChange={(e) => {
+                  change={(url) => {
                     const next = [...addresses]
-                    next[idx] = { ...addr, url: e.target.value }
+                    next[idx] = { ...addr, url }
                     setAddresses(next)
                     warn('')
                   }}
@@ -541,6 +542,7 @@ export function ServicePanel({
               autoComplete="new-password"
               value={password}
               maxLength={4096}
+              data-reveal-control="external"
               type={visible ? 'text' : 'password'}
               placeholder={item?.has_password ? '已保存，留空保留原密码' : '选填'}
               onChange={(e) => setPassword(e.target.value)}

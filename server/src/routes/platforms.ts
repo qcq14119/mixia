@@ -1,3 +1,8 @@
+import { platformGroups } from './project-groups'
+import { recyclePlatform } from './trash'
+import { reorder } from '../reorder'
+import { validAvatar } from '../avatar'
+import { validDescription } from '../description'
 import { website } from './projects'
 import { encryptNullable, decryptNullable } from '../crypto'
 import { Router } from 'express'
@@ -8,50 +13,36 @@ export const platformsRouter = Router()
 
 // 所有平台接口都需解锁（与账号接口一致，避免未解锁时窥探结构）
 platformsRouter.use(requireUnlock)
+platformsRouter.use(platformGroups.router)
 
 interface PlatformRow {
+  group_id: number | null
   id: number
   name: string
   url: string | null
   color: string | null
   avatar: string | null
+  description: string | null
   sort_order: number
   created_at: number
   account_count: number
-}
-
-// 头像是本地图标标识或前端缩放后的静态 PNG，不允许远程地址。
-function validAvatar(value: unknown) {
-  if (value === undefined || value === null) return true
-  if (typeof value !== 'string' || value.length > 100000) return false
-  if (/^(auto|initial|preset:[\p{L}\p{N}. -]{1,64})$/u.test(value)) return true
-  const prefix = 'data:image/png;base64,'
-  if (!value.startsWith(prefix)) return false
-  const encoded = value.slice(prefix.length)
-  const bytes = Buffer.from(encoded, 'base64')
-  return (
-    bytes.length >= 57 &&
-    bytes.toString('base64') === encoded &&
-    bytes.subarray(0, 16).toString('hex') === '89504e470d0a1a0a0000000d49484452' &&
-    bytes.readUInt32BE(16) === 128 &&
-    bytes.readUInt32BE(20) === 128 &&
-    bytes.subarray(-12).toString('hex') === '0000000049454e44ae426082'
-  )
 }
 
 /** 列表：含每个平台的账号数，按 sort_order、id 排序 */
 platformsRouter.get('/', (req, res) => {
   const rows = db
     .prepare(
-      `SELECT p.id, p.name,p.url, p.color, p.avatar, p.sort_order, p.created_at,
+      `SELECT p.id, p.group_id, p.name,p.url, p.color, p.avatar, p.description, p.sort_order, p.created_at,
               (SELECT COUNT(*) FROM accounts a WHERE a.platform_id = p.id) AS account_count
        FROM platforms p
        ORDER BY p.sort_order ASC, p.id ASC`,
     )
     .all() as PlatformRow[]
   res.json({
+    groups: platformGroups.listGroups(req.key!),
     platforms: rows.map((p) => ({
       ...p,
+      description: decryptNullable(p.description, req.key!),
       url: decryptNullable(p.url, req.key!),
       avatar: decryptNullable(p.avatar, req.key!),
     })),
@@ -87,11 +78,18 @@ platformsRouter.post('/', (req, res) => {
     res.status(400).json({ error: '头像格式无效，请重新选择图片' })
     return
   }
+  const description = req.body?.description
+  if (!validDescription(description)) {
+    res.status(400).json({ error: '说明应为 2000 字以内的文本' })
+    return
+  }
+  const groupId = req.body?.group_id ?? null
+  if (!platformGroups.validGroup(groupId)) return void res.status(400).json({ error: '请选择有效的平台分组' })
   const now = Date.now()
   const info = db
     .prepare(
-      `INSERT INTO platforms (name, color, sort_order, created_at,url,avatar)
-       VALUES (?, ?, ?, ?,?,?)`,
+      `INSERT INTO platforms (name, color, sort_order, created_at,url,avatar,description,group_id)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
     )
     .run(
       name,
@@ -100,13 +98,17 @@ platformsRouter.post('/', (req, res) => {
       now,
       encryptNullable(url, req.key!),
       encryptNullable(avatar, req.key!),
+      encryptNullable(description?.trim(), req.key!),
+      groupId,
     )
   res.json({
     platform: {
       id: info.lastInsertRowid,
+      group_id: groupId,
       name,
       color,
       avatar,
+      description: description?.trim() || null,
       sort_order: maxRow.m + 1,
       created_at: now,
       url,
@@ -139,6 +141,15 @@ platformsRouter.put('/:id', (req, res) => {
     res.status(400).json({ error: '头像格式无效，请重新选择图片' })
     return
   }
+  const description = req.body?.description
+  if (!validDescription(description)) {
+    res.status(400).json({ error: '说明应为 2000 字以内的文本' })
+    return
+  }
+  const groupId = req.body?.group_id === undefined ? existing.group_id : req.body.group_id
+  if (!platformGroups.validGroup(groupId)) return void res.status(400).json({ error: '请选择有效的平台分组' })
+  if (req.body?.previous_group_id !== undefined && req.body.previous_group_id !== existing.group_id)
+    return void res.status(409).json({ error: '平台分组已变化，请刷新后重试' })
   const storedAvatar =
     req.body?.avatar === undefined ? existing.avatar : encryptNullable(req.body.avatar, req.key!)
   const storedUrl = req.body?.url === undefined ? existing.url : encryptNullable(url, req.key!)
@@ -157,33 +168,21 @@ platformsRouter.put('/:id', (req, res) => {
     res.status(409).json({ error: '平台名已存在' })
     return
   }
-  db.prepare(`UPDATE platforms SET name = ?, color = ?, sort_order = ?,url=?,avatar=? WHERE id = ?`).run(
+  db.prepare(`UPDATE platforms SET name = ?, color = ?, sort_order = ?,url=?,avatar=?,description=?,group_id=? WHERE id = ?`).run(
     name,
     color,
     sortOrder,
     storedUrl,
     storedAvatar,
+    description === undefined ? existing.description : encryptNullable(description?.trim(), req.key!),
+    groupId,
     id,
   )
   res.json({ ok: true })
 })
 
 /** 批量调序：body.order = [id1, id2, ...] 按数组顺序写 sort_order */
-platformsRouter.post('/reorder', (req, res) => {
-  const order = req.body?.order
-  if (!Array.isArray(order)) {
-    res.status(400).json({ error: 'order 必须是 id 数组' })
-    return
-  }
-  const stmt = db.prepare(`UPDATE platforms SET sort_order = ? WHERE id = ?`)
-  const tx = db.transaction((ids: number[]) => {
-    ids.forEach((pid, idx) => {
-      stmt.run(idx + 1, Number(pid))
-    })
-  })
-  tx(order)
-  res.json({ ok: true })
-})
+platformsRouter.post('/reorder',reorder('platforms'))
 
 /**
  * 删除平台：
@@ -206,8 +205,8 @@ platformsRouter.delete('/:id', (req, res) => {
   }
 
   if (countRow.c === 0) {
-    db.prepare(`DELETE FROM platforms WHERE id = ?`).run(id)
-    res.json({ ok: true, migrated: 0, deletedAccounts: 0 })
+    const trashIds=recyclePlatform(id,req.key!)
+    res.json({ ok: true, migrated: 0, deletedAccounts: 0,trashIds })
     return
   }
 
@@ -231,17 +230,17 @@ platformsRouter.delete('/:id', (req, res) => {
         Date.now(),
         id,
       )
-      db.prepare(`DELETE FROM platforms WHERE id = ?`).run(id)
+      return recyclePlatform(id,req.key!,countRow.c)
     })
-    tx()
-    res.json({ ok: true, migrated: countRow.c, deletedAccounts: 0 })
+    const trashIds=tx()
+    res.json({ ok: true, migrated: countRow.c, deletedAccounts: 0,trashIds })
     return
   }
 
   if (mode === 'cascade') {
     // ON DELETE CASCADE 会带走账号
-    db.prepare(`DELETE FROM platforms WHERE id = ?`).run(id)
-    res.json({ ok: true, migrated: 0, deletedAccounts: countRow.c })
+    const trashIds=recyclePlatform(id,req.key!)
+    res.json({ ok: true, migrated: 0, deletedAccounts: countRow.c,trashIds })
     return
   }
 

@@ -64,6 +64,11 @@ export function remainingSeconds(): number {
   return left > 0 ? Math.floor(left / 1000) : 0
 }
 
+// A scheduled snapshot must never extend the unlocked session.
+export function withUnlockedKey(run: (key: Buffer) => void) {
+  if (isUnlocked() && current) run(current.key)
+}
+
 /** 允许通过环境变量覆盖超时时间（分钟） */
 export function configureTimeout() {
   const mins = Number(process.env.LOCK_TIMEOUT_MIN)

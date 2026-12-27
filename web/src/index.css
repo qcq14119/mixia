@@ -34,3 +34,8 @@ body {
   background: #cbd5e1;
   border-radius: 9999px;
 }
+
+/* Edge / WebView2 adds its own reveal button while typing a password. */
+input[data-reveal-control="external"]::-ms-reveal {
+  display: none;
+}

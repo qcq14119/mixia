@@ -1,30 +1,30 @@
-import './platformForm.css'
-import { useRef, useState } from 'react'
-import { Camera, Check, ChevronDown, ImagePlus, RotateCcw, X } from 'lucide-react'
-import { makeAvatar } from './avatar'
+import { FolderSelect, usePlatformFolders } from './ProjectGroups'
+import { AvatarPicker, useAvatar } from './AvatarPicker'
+import { DescriptionField } from './Description'
+import { useState } from 'react'
+import { Check, X } from 'lucide-react'
 import { api } from '../api'
 import type { Platform } from '../types'
 import { useToast } from '../Toast'
-import { Brand, Btn, Icon, Modal, webAddress } from './ui'
-import { presets, matchName, platformAvatar, suggestions, resolveBrand } from './platforms'
+import { Brand, Btn, Modal, webAddress } from './ui'
+import { matchName, platformAvatar, suggestions } from './platforms'
 
-type Props = { entry?: Platform; showIcons?: boolean; close: () => void; saved: (id: number) => void }
-export function PlatformEditor({ entry, close, saved, showIcons = false }: Props) {
+type Props = { groupId?: number; entry?: Platform; close: () => void; saved: (id: number) => void }
+export function PlatformEditor({ entry, groupId, close, saved }: Props) {
+  const { groups } = usePlatformFolders()
+  const [folder, setFolder] = useState(entry?.group_id ?? groupId ?? 0)
   const toast = useToast()
+  const [description, describe] = useState(entry?.description ?? '')
   const [name, setName] = useState(entry?.name ?? '')
   // undefined 跟随名称联想。空字符串表示用户主动清空，或原有记录没有网址。
   const [manual, setManual] = useState<string | undefined>(entry ? (entry.url ?? '') : undefined)
-  const [icon, choose] = useState(() => (entry ? platformAvatar(entry) : 'auto'))
-  const [picking, toggle] = useState(showIcons)
-  const [reading, setReading] = useState(false)
-  const file = useRef<HTMLInputElement>(null)
-  const custom = icon.startsWith('data:image/png;base64,')
+  const avatar = useAvatar(entry ? platformAvatar(entry) : 'auto')
+  const { icon, reading, picking } = avatar
   const [busy, wait] = useState(false)
   const [error, warn] = useState('')
   const match = matchName(name)
   const address = manual ?? match?.url ?? ''
   const url = webAddress(address)
-  const brand = custom ? undefined : resolveBrand(name, url, icon)
   const options = entry && entry.name === name ? [] : suggestions(name)
   function rename(value: string) {
     setName(value)
@@ -33,24 +33,6 @@ export function PlatformEditor({ entry, close, saved, showIcons = false }: Props
   function update(value?: string) {
     setManual(value)
     warn('')
-  }
-  function selectIcon(value: string) {
-    choose(value)
-    warn('')
-    toggle(false)
-  }
-  async function upload(image?: File) {
-    if (!image || reading || busy) return
-    setReading(true)
-    warn('')
-    try {
-      selectIcon(await makeAvatar(image))
-    } catch (error) {
-      toggle(false)
-      warn(error instanceof Error ? error.message : '头像处理失败')
-    } finally {
-      setReading(false)
-    }
   }
   async function submit(e: React.FormEvent) {
     e.preventDefault()
@@ -64,9 +46,11 @@ export function PlatformEditor({ entry, close, saved, showIcons = false }: Props
         await api.updatePlatform(entry.id, {
           ...(name.trim() !== entry.name && { name: name.trim() }),
           ...(url !== (entry.url ?? '') && { url: url || null }),
+          ...(description !== (entry.description ?? '') && { description }),
+          ...(folder !== (entry.group_id ?? 0) && { group_id: folder || null, previous_group_id: entry.group_id }),
           avatar: icon,
         })
-      else id = (await api.createPlatform(name.trim(), icon, url || null)).platform.id
+      else id = (await api.createPlatform(name.trim(), icon, url || null, description, folder || null)).platform.id
       if (id === undefined) throw new Error('未获取到平台编号')
       toast.success(entry ? '平台已保存' : '平台已创建')
       saved(id)
@@ -94,125 +78,13 @@ export function PlatformEditor({ entry, close, saved, showIcons = false }: Props
       }
     >
       <form id="platform-form" onSubmit={submit} autoComplete="off" className="platformForm">
-        <div
-          className="avatarBlock"
-          onDragOver={(e) => e.preventDefault()}
-          onDrop={(e) => {
-            e.preventDefault()
-            void upload(e.dataTransfer.files[0])
-          }}
-        >
-          <button
-            className="avatarPreview"
-            type="button"
-            aria-label="更换平台头像"
-            title="上传头像"
-            onClick={() => file.current?.click()}
-            disabled={reading || busy}
-          >
-            <Brand p={{ name: name.trim(), url }} override={icon} size={62} />
-            <span>
-              <Icon i={Camera} size={13} />
-            </span>
-          </button>
-          <div className="avatarControls">
-            <div className="avatarCaption">
-              <b>平台头像</b>
-              <small aria-live="polite">
-                {reading
-                  ? '处理中…'
-                  : custom
-                    ? '自定义图片'
-                    : icon === 'auto'
-                      ? '自动匹配 · ' + (brand?.name || '名称首字')
-                      : brand?.name || '名称首字'}
-              </small>
-            </div>
-            <div className="avatarButtons">
-              <Btn
-                i={ImagePlus}
-                size={15}
-                onClick={() => file.current?.click()}
-                disabled={reading || busy}
-              >
-                {custom ? '更换图片' : '上传图片'}
-              </Btn>
-              <Btn
-                aria-expanded={picking}
-                active={picking}
-                onClick={() => toggle(!picking)}
-                disabled={reading || busy}
-              >
-                内置头像
-                <Icon i={ChevronDown} size={13} />
-              </Btn>
-              {icon !== 'auto' && (
-                <Btn
-                  i={RotateCcw}
-                  size={13}
-                  onClick={() => selectIcon('auto')}
-                  disabled={reading || busy}
-                >
-                  恢复默认
-                </Btn>
-              )}
-            </div>
-          </div>
-          <input
-            ref={file}
-            type="file"
-            hidden
-            aria-label="选择头像文件"
-            accept=".png,.jpg,.jpeg,.webp,.ico"
-            onChange={(e) => {
-              void upload(e.target.files?.[0])
-              e.target.value = ''
-            }}
-          />
-        </div>
-        <small className="avatarHelp">可拖入 PNG、JPG、WebP 或 ICO 图片，最大 5 MB。</small>
-        {picking && (
-          <div className="iconChoices">
-            <div className="between">
-              <div className="inline">
-                <Btn active={icon === 'auto'} disabled={reading} onClick={() => selectIcon('auto')}>
-                  自动匹配
-                </Btn>
-                <Btn
-                  active={icon === 'initial'}
-                  disabled={reading}
-                  onClick={() => selectIcon('initial')}
-                >
-                  名称首字
-                </Btn>
-              </div>
-              <Btn label="收起头像" i={X} onClick={() => toggle(false)} />
-            </div>
-            <div className="iconGrid">
-              {presets
-                .filter((p) => p.name !== 'Outlook 工作版')
-                .map((p) => (
-                  <button
-                    type="button"
-                    key={p.name}
-                    title={p.name}
-                    aria-label={'使用' + p.name + '图标'}
-                    aria-pressed={icon === 'preset:' + p.name}
-                    disabled={reading}
-                    onClick={() => selectIcon('preset:' + p.name)}
-                  >
-                    <Brand p={p} size={30} />
-                  </button>
-                ))}
-            </div>
-          </div>
-        )}
+        <AvatarPicker state={avatar} name={name} url={url} busy={busy} warn={warn} />
         <label className="single" htmlFor="platform-name">
           平台名称
         </label>
         <input
           id="platform-name"
-          data-focus={showIcons ? undefined : ''}
+          data-focus=""
           value={name}
           placeholder="如 GitHub、Google、Outlook"
           maxLength={80}
@@ -228,6 +100,7 @@ export function PlatformEditor({ entry, close, saved, showIcons = false }: Props
             ))}
           </div>
         )}
+        <FolderSelect groups={groups} value={folder} onChange={setFolder} />
         <div className="between urlHeading">
           <label htmlFor="platform-url">平台网址</label>
           {match && manual === undefined && <small role="status">已自动填入，可修改</small>}
@@ -256,7 +129,8 @@ export function PlatformEditor({ entry, close, saved, showIcons = false }: Props
             {error}
           </div>
         )}
-        <small>网址选填，所属账号共用。省略协议时使用 HTTPS。</small>
+        <small>该平台的账号共用此网址。省略协议时使用 HTTPS。</small>
+        <DescriptionField kind="平台" value={description} change={describe} />
       </form>
     </Modal>
   )

@@ -1,3 +1,8 @@
+import { projectGroups, listGroups, validGroup } from './project-groups'
+import { recycleProject, recycleService } from './trash'
+import { reorder } from '../reorder'
+import { validAvatar } from '../avatar'
+import { validDescription } from '../description'
 import { execFile } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { realpath, stat } from 'node:fs/promises'
@@ -10,6 +15,7 @@ import { encryptNullable, decryptNullable } from '../crypto'
 
 export const projectsRouter = Router()
 projectsRouter.use(requireUnlock)
+projectsRouter.use(projectGroups)
 
 export function website(raw: unknown): string | null {
   if (typeof raw !== 'string' || !raw.trim() || raw.length > 4096 || /[\s\\]/.test(raw.trim()))
@@ -156,8 +162,14 @@ export function validProject(id: unknown) {
 
 // 旧版的每个网址就是一个未填写登录信息的服务。账密、备注与网址一起加密。
 interface ProjectRow {
+  group_id: number | null
   id: number
   name: string
+  avatar: string | null
+  icon_slot: number
+  fields: string | null
+  directory: string | null
+  description: string | null
   links: string | null
   expires_at: number | null
 }
@@ -188,14 +200,14 @@ function readServices(row: ProjectRow, key: Buffer): Service[] {
   return JSON.parse(decryptNullable(row.links, key) || '[]')
 }
 function findProject(id: number) {
-  return db.prepare('SELECT id,name,links,expires_at FROM projects WHERE id=?').get(id) as
+  return db.prepare('SELECT id,name,links,expires_at,description,avatar,icon_slot,directory,fields,group_id FROM projects WHERE id=?').get(id) as
     | ProjectRow
     | undefined
 }
 // 下标只对这一版列表有效，阻止旧窗口把密码写到排序已经变化的服务。
 function revision(row: ProjectRow) {
   return createHash('sha256')
-    .update(JSON.stringify([row.id, row.name, row.links, row.expires_at]))
+    .update(JSON.stringify([row.id, row.name, row.links, row.expires_at, row.description, row.avatar, row.directory, row.fields, row.group_id]))
     .digest('hex')
 }
 function hasDetails(s: Service) {
@@ -251,15 +263,52 @@ function address(raw: unknown, previous?: Service) {
     urlLabels: urlLabels.some(Boolean) ? urlLabels : undefined,
   }
 }
+interface Field {
+  name: string
+  type: 'text' | 'url' | 'secret'
+  value: string
+}
+function readFields(row: ProjectRow, key: Buffer): Field[] {
+  return JSON.parse(decryptNullable(row.fields, key) ?? '[]')
+}
+
+function projectFields(input: unknown, previous: Field[]) {
+  if (!Array.isArray(input) || input.length > 30) return null
+  const result: Field[] = []
+  for (const f of input) {
+    if (!f || typeof f.name !== 'string' || !f.name.trim() || f.name.length > 60 ||
+        !['text', 'url', 'secret'].includes(f.type)) return null
+    let value = f.value
+    if (f.type === 'secret' && value === undefined && Number.isInteger(f.index)) {
+      const old = previous[f.index]
+      if (old?.type === 'secret') value = old.value
+    }
+    if (typeof value !== 'string' || !value.trim() || value.length > 4096) return null
+    if (f.type === 'url' && !website(value)) return null
+    result.push({ name: f.name.trim(), type: f.type, value: f.type === 'secret' ? value : value.trim() })
+  }
+  return result
+}
+
 const conflict = '项目已在其他窗口更新，请刷新后重试'
+projectsRouter.post('/reorder',reorder('projects'))
 projectsRouter.get('/', (req, res) => {
   const rows = db
-    .prepare('SELECT id,name,links,expires_at FROM projects ORDER BY id')
+    .prepare('SELECT id,name,links,expires_at,description,avatar,icon_slot,directory,fields,group_id FROM projects ORDER BY sort_order,id')
     .all() as ProjectRow[]
   res.json({
+    groups: listGroups(req.key!),
     projects: rows.map((row) => ({
+      group_id: row.group_id,
       id: row.id,
       name: row.name,
+      avatar: decryptNullable(row.avatar, req.key!),
+      icon_slot: row.icon_slot,
+      fields: readFields(row, req.key!).map(({name, type, value}, index) => ({
+        name, type, index, value: type === 'secret' ? undefined : value,
+      })),
+      directory: decryptNullable(row.directory, req.key!),
+      description: decryptNullable(row.description, req.key!),
       revision: revision(row),
       expires_at: row.expires_at,
       links: readServices(row, req.key!).map((svc, index) => {
@@ -281,6 +330,15 @@ projectsRouter.get('/', (req, res) => {
   })
 })
 
+projectsRouter.get('/:id/fields/:index', (req, res) => {
+  const row = findProject(Number(req.params.id))
+  if (!row) return void res.status(404).json({ error: '项目不存在' })
+  if (req.query.revision !== revision(row)) return void res.status(409).json({ error: conflict })
+  const field = readFields(row, req.key!)[Number(req.params.index)]
+  if (field?.type !== 'secret') return void res.status(404).json({ error: '敏感字段不存在' })
+  res.json({ value: field.value })
+})
+
 projectsRouter.get('/:id/services/:index/password', (req, res) => {
   const row = findProject(Number(req.params.id))
   if (!row) {
@@ -299,7 +357,7 @@ projectsRouter.get('/:id/services/:index/password', (req, res) => {
   res.json({ password: service.password ?? '' })
 })
 
-projectsRouter.post('/:id/services/:index/open', async (req, res) => {
+projectsRouter.post(['/:id/directory/open', '/:id/services/:index/open'], async (req, res) => {
   const row = findProject(Number(req.params.id))
   if (!row) {
     res.status(404).json({ error: '项目不存在' })
@@ -309,20 +367,27 @@ projectsRouter.post('/:id/services/:index/open', async (req, res) => {
     res.status(409).json({ error: conflict })
     return
   }
-  const service = readServices(row, req.key!)[Number(req.params.index)]
-  if (!service) {
-    res.status(404).json({ error: '服务不存在' })
-    return
+  // Only open a stored target from the unlocked project, never a path in this request.
+  let directory: string | null
+  if (req.params.index === undefined) {
+    directory = decryptNullable(row.directory, req.key!)
+  } else {
+    const service = readServices(row, req.key!)[Number(req.params.index)]
+    if (!service) {
+      res.status(404).json({ error: '服务不存在' })
+      return
+    }
+    const urls = serviceUrls(service)
+    const addrIndex = req.body?.addrIndex === undefined ? 0 : req.body.addrIndex
+    if (!Number.isSafeInteger(addrIndex) || addrIndex < 0 || addrIndex >= urls.length) {
+      res.status(404).json({ error: '服务地址不存在' })
+      return
+    }
+    directory = urls[addrIndex]
   }
-  const urls = serviceUrls(service)
-  const addrIndex = req.body?.addrIndex === undefined ? 0 : req.body.addrIndex
-  if (!Number.isSafeInteger(addrIndex) || addrIndex < 0 || addrIndex >= urls.length) {
-    res.status(404).json({ error: '服务地址不存在' })
-    return
-  }
-  const dir = directoryPath(urls[addrIndex])
+  const dir = directoryPath(directory)
   if (!dir) {
-    res.status(400).json({ error: '此服务地址不是本地目录路径' })
+    res.status(400).json({ error: '未设置有效的本地目录' })
     return
   }
   const authority = req.get('host') || ''
@@ -409,12 +474,13 @@ projectsRouter.patch('/:id/services', (req, res) => {
     res.status(404).json({ error: '服务不存在' })
     return
   }
+  let removed: Service | undefined
   if (remove === true) {
     if (index === null) {
       res.status(400).json({ error: '请选择服务' })
       return
     }
-    list.splice(index, 1)
+    removed=list.splice(index, 1)[0]
   } else {
     const link = address(service, index === null ? undefined : list[index])
     if (
@@ -455,11 +521,13 @@ projectsRouter.patch('/:id/services', (req, res) => {
       list.push(next)
     } else list[index] = next
   }
-  db.prepare('UPDATE projects SET links=? WHERE id=?').run(
-    encryptNullable(JSON.stringify(list), req.key!),
-    row.id,
-  )
-  res.json({ ok: true })
+  const trashIds=db.transaction(()=>{
+    const ids=removed?[recycleService(row,removed,index,req.key!)]:[]
+    db.prepare('UPDATE projects SET links=? WHERE id=?').run(
+      encryptNullable(JSON.stringify(list), req.key!),row.id)
+    return ids
+  })()
+  res.json({ ok: true,trashIds })
 })
 
 const write: import('express').RequestHandler = (req, res) => {
@@ -479,6 +547,50 @@ const write: import('express').RequestHandler = (req, res) => {
     res.status(409).json({ error: '项目名称已存在' })
     return
   }
+  const groupId = req.body.group_id === undefined ? row?.group_id ?? null : req.body.group_id
+  if (!validGroup(groupId)) {
+    res.status(400).json({ error: '分组不存在，请重新选择' })
+    return
+  }
+  let fields = row?.fields ?? null
+  if (req.body.fields !== undefined) {
+    if (row && req.body.revision !== revision(row)) {
+      res.status(409).json({ error: conflict })
+      return
+    }
+    const checked = projectFields(req.body.fields, row ? readFields(row, req.key!) : [])
+    if (!checked) {
+      res.status(400).json({ error: '请检查自定义信息的名称、内容和网址' })
+      return
+    }
+    fields = checked.length ? encryptNullable(JSON.stringify(checked), req.key!) : null
+  }
+  let storedDirectory = row?.directory ?? null
+  if (req.body.directory !== undefined) {
+    const value = req.body.directory
+    const path = directoryPath(value)
+    if (!path && value !== null && !(typeof value === 'string' && !value.trim())) {
+      res.status(400).json({ error: '请填写完整的本地目录路径' })
+      return
+    }
+    storedDirectory = encryptNullable(path, req.key!)
+  }
+  const avatar = req.body.avatar
+  if (!validAvatar(avatar, true)) {
+    res.status(400).json({ error: '头像格式无效，请重新选择图片' })
+    return
+  }
+  const storedAvatar = avatar === undefined
+    ? row?.avatar ?? null
+    : encryptNullable(avatar === 'auto' ? null : avatar, req.key!)
+  const description = req.body?.description
+  if (!validDescription(description)) {
+    res.status(400).json({ error: '说明应为 2000 字以内的文本' })
+    return
+  }
+  const storedDescription = description === undefined
+    ? row?.description ?? null
+    : encryptNullable(description?.trim(), req.key!)
   // Older clients may update the project without sending a deadline. Only explicit null clears it.
   const expiresAt = req.body.expires_at === undefined ? (row?.expires_at ?? null) : req.body.expires_at
   if (
@@ -522,17 +634,27 @@ const write: import('express').RequestHandler = (req, res) => {
   const encrypted = encryptNullable(JSON.stringify(entries), req.key!)
   if (!row) {
     const created = db
-      .prepare('INSERT INTO projects(name,links,expires_at) VALUES(?,?,?)')
-      .run(name, encrypted, expiresAt)
+      .prepare(`INSERT INTO projects(name,links,expires_at,description,avatar,directory,fields,group_id,sort_order,icon_slot)
+        SELECT ?, ?, ?, ?, ?, ?, ?, ?, COALESCE(MAX(sort_order),0)+1, MIN(4, COALESCE(MAX(icon_slot) + 1, 0)) FROM projects`)
+      .run(name, encrypted, expiresAt, storedDescription, storedAvatar, storedDirectory, fields, groupId)
     res.json({ id: created.lastInsertRowid })
   } else {
-    db.prepare('UPDATE projects SET name=?,links=?,expires_at=? WHERE id=?').run(
+    const trashIds=db.transaction(()=>{
+    const ids=previous.flatMap((svc,i)=>retained.has(i)?[]:[recycleService(row,svc,i,req.key!)])
+    db.prepare('UPDATE projects SET name=?,links=?,expires_at=?,description=?,avatar=?,directory=?,fields=?,group_id=? WHERE id=?').run(
       name,
       encrypted,
       expiresAt,
+      storedDescription,
+      storedAvatar,
+      storedDirectory,
+      fields,
+      groupId,
       row.id,
     )
-    res.json({ id: row.id })
+    return ids
+    })()
+    res.json({ id: row.id,trashIds })
   }
 }
 projectsRouter.post('/', write)
@@ -550,6 +672,6 @@ projectsRouter.delete('/:id', (req, res) => {
     res.status(409).json({ error: conflict })
     return
   }
-  db.prepare('DELETE FROM projects WHERE id=?').run(row.id)
-  res.json({ ok: true })
+  const trashIds=recycleProject(row.id,req.key!)
+  res.json({ ok: true,trashIds })
 })

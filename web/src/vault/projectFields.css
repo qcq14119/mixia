@@ -1,0 +1,63 @@
+.vault .customEditor {
+  border-block: var(--hair);
+  padding-block: 10px;
+}
+.vault .customLine {
+  display: grid;
+  grid-template-columns: 1fr 105px 1.6fr auto;
+  align-items: center;
+  gap: 8px;
+  margin: 7px 0;
+}
+.vault .customLine > * {
+  min-width: 0;
+}
+.vault .customSection {
+  margin-top: 10px;
+}
+.vault .customGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 305px), 1fr));
+  column-gap: 24px;
+  row-gap: 4px;
+}
+.vault .customItem {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+  font-size: 0.94em;
+}
+.vault .customItem > span {
+  color: var(--muted);
+  max-width: 38%;
+}
+.vault .customItem > b {
+  font-weight: 500;
+  user-select: text;
+}
+.vault .customItem .visit {
+  min-width: 0;
+  padding-inline: 0;
+}
+.vault .customItem .btn.icon {
+  width: 26px;
+  min-height: 28px;
+  height: 28px;
+  color: var(--muted);
+}
+.vault .customItem .btn.icon:hover {
+  color: var(--link);
+}
+@media (max-width: 560px) {
+  .vault .customLine {
+    grid-template-columns: 1fr 105px auto;
+  }
+  .vault .customValue {
+    grid-row: 2;
+    grid-column: 1/-1;
+  }
+  .vault .customLine + .customLine {
+    margin-top: 16px;
+  }
+}

@@ -22,12 +22,25 @@ test('v5 关联升级、多项目共用账号、单项解除、重启和导入',
     UPDATE meta SET value='5' WHERE key='schema_version';
     DROP TABLE account_projects;
     ALTER TABLE projects DROP COLUMN expires_at;
+    ALTER TABLE projects DROP COLUMN description;
+    ALTER TABLE projects DROP COLUMN avatar;
+    ALTER TABLE projects DROP COLUMN sort_order;
+    ALTER TABLE projects DROP COLUMN fields;
+    ALTER TABLE projects DROP COLUMN directory;
+    ALTER TABLE projects DROP COLUMN icon_slot;
+    ALTER TABLE platforms DROP COLUMN description;
     INSERT INTO platforms (name,created_at) VALUES ('测试云',1);
     INSERT INTO projects(name) VALUES ('测试区一'), ('测试区二'), ('测试区三');
     INSERT INTO accounts(platform_id,project_id,created_at,updated_at) VALUES (1,1,1,1);
   `)
   db.close()
   db = connect()
+  assert.equal(db.prepare("SELECT value FROM meta WHERE key='schema_version'").get().value,'16')
+  assert.equal(db.prepare('SELECT directory FROM projects').get().directory, null)
+  assert.deepEqual(db.prepare('SELECT icon_slot FROM projects ORDER BY id').pluck().all(), [0,1,2])
+  assert.equal(db.prepare('SELECT avatar FROM projects').get().avatar, null)
+  assert.equal(db.prepare('SELECT description FROM projects').get().description, null)
+  assert.equal(db.prepare('SELECT description FROM platforms').get().description, null)
   const { createSession, clearSession } = require('../dist/session')
   const token = createSession(randomBytes(32))
   const app = express()
@@ -92,7 +105,15 @@ test('v5 关联升级、多项目共用账号、单项解除、重启和导入',
   await request('/projects/3', undefined, 'DELETE')
   assert.deepEqual(await ids(id), [2])
   await request('/accounts/' + id, undefined, 'DELETE')
-  await request('/import/commit', { platform_id: 1, project_id: 2, rows: [item] })
+  const newAccount = { account: 'second@example.test' }
+  const added = await request('/import/commit', {
+    platform_id: 1, project_id: 2, rows: [item, newAccount, { account: ' second@example.test ' }],
+  })
+  assert.deepEqual(added, {ok:true,inserted:1,skipped:2})
+  db.prepare("INSERT INTO platforms(name, created_at) VALUES (?,?)").run('另一平台', Date.now())
+  const other = db.prepare('SELECT id FROM platforms WHERE name=?').pluck().get('另一平台')
+  const across = await request('/import/commit', {platform_id:other, rows:[item]})
+  assert.deepEqual(across, {ok:true,inserted:1,skipped:0})
   assert.equal((await request('/accounts')).accounts.filter((a) => a.project_ids.includes(2)).length, 2)
   db.close()
   db = connect()

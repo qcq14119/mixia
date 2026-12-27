@@ -1,3 +1,4 @@
+import { decryptNullable } from '../crypto'
 import { replaceProjects } from '../account-projects'
 import { validProject } from './projects'
 import { Router } from 'express'
@@ -96,12 +97,23 @@ importerRouter.post('/commit', (req, res) => {
   )
 
   const tx = db.transaction((list: CommitRow[]) => {
+    const seen = new Set<string>()
+    for (const row of db.prepare('SELECT account FROM accounts WHERE platform_id=?').iterate(platformId) as Iterable<{account: string | null}>) {
+      const name = decryptNullable(row.account, req.key!)?.trim()
+      if (name) seen.add(name)
+    }
     let inserted = 0
+    let skipped = 0
     for (const r of list) {
       const acc = (r.account ?? '').toString().trim()
       const pwd = (r.password ?? '').toString().trim()
       // 至少要有账号才导入；密码可空但建议有
       if (!acc) continue
+      if (seen.has(acc)) {
+        skipped++
+        continue
+      }
+      seen.add(acc)
       const input: AccountInput = {
         platform_id: platformId,
         account: acc,
@@ -139,9 +151,8 @@ importerRouter.post('/commit', (req, res) => {
         )
       }
     }
-    return inserted
+    return { inserted, skipped }
   })
 
-  const inserted = tx(rows as CommitRow[])
-  res.json({ ok: true, inserted })
+  res.json({ ok: true, ...tx.immediate(rows as CommitRow[]) })
 })

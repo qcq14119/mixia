@@ -1,4 +1,4 @@
-import { db, setMeta } from './db'
+import { db, getMeta, setMeta } from './db'
 import { ENCRYPTED_FIELDS } from './accounts-util'
 import { createVerifier, decrypt, encrypt } from './crypto'
 
@@ -8,10 +8,13 @@ export function saveMasterKey(key: Buffer, salt: Buffer) {
 }
 
 // Only the columns encrypted with the vault key. Service credentials live in links.
-const columns = {
+export const columns = {
+  platform_groups: ['name'],
+  project_groups: ['name'],
+  trash: ['payload'],
   accounts: ENCRYPTED_FIELDS,
-  platforms: ['url', 'avatar'],
-  projects: ['links'],
+  platforms: ['url', 'avatar', 'description'],
+  projects: ['links', 'description', 'avatar', 'directory', 'fields'],
 } as const
 
 export const rotateMasterKey = db.transaction((current: Buffer, next: Buffer, salt: Buffer) => {
@@ -37,5 +40,7 @@ export const rotateMasterKey = db.transaction((current: Buffer, next: Buffer, sa
       }
     }
   }
+  const folder = getMeta('backup_folder')
+  if (folder) setMeta('backup_folder',encrypt(decrypt(folder,current),next))
   saveMasterKey(next, salt)
 })

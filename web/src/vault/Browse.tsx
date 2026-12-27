@@ -1,5 +1,7 @@
-import { useState } from 'react'
-import type { Account, Platform, Project } from '../types'
+import { useMenuPosition, type EntryBindings } from './EntryMenu'
+import { useState, type KeyboardEvent, type MouseEvent } from 'react'
+import { GroupTree, useFolders, usePlatformFolders } from './ProjectGroups'
+import type { Account, Platform, Project, ProjectGroup } from '../types'
 import {
   Archive,
   CalendarClock,
@@ -10,7 +12,9 @@ import {
   ChevronRight,
   ChevronDown,
   ChevronUp,
-  FolderOpen,
+  Folder,
+  FolderPlus,
+  Settings2,
   Plus,
   Box,
   Code2,
@@ -19,7 +23,8 @@ import {
 } from 'lucide-react'
 import { Btn, Brand, Icon, Modal, cn } from './ui'
 import { getExpiryState, formatDate, formatExpiryCountdown } from '../utils'
-import { projectIcon, type Target } from './Directory'
+import { ProjectAvatar } from './ProjectAvatar'
+import type { Target } from './Directory'
 
 export const groups: [string, LucideIcon, string][] = [
   ['所有账号', KeyRound, '#187aed'],
@@ -56,23 +61,88 @@ export type Page = 'group' | 'projects' | 'platforms' | 'platform' | 'project'
 export type Data = {
   accounts: Account[]
   platforms: Platform[]
+  groups: ProjectGroup[]
+  platformGroups: ProjectGroup[]
   projects: Project[]
   statuses: string[]
   sources: string[]
 }
+type Section = 'project' | 'platform'
+type SectionPopup = { kind: Section; anchor: HTMLElement; x: number; y: number }
+
+function SectionMenu({ popup, close, create, manage }: {
+  popup: SectionPopup
+  close: () => void
+  create: () => void
+  manage: () => void
+}) {
+  const { ref, keys, dismiss } = useMenuPosition(popup, close)
+  const project = popup.kind === 'project'
+  const projectFolders = useFolders()
+  const platformFolders = usePlatformFolders()
+  const folders = project ? projectFolders : platformFolders
+  const name = project ? '项目' : '平台'
+  function action(icon: LucideIcon, text: string, run: () => void) {
+    return (
+      <button type="button" role="menuitem" tabIndex={-1} onClick={() => {
+        dismiss()
+        run()
+      }}>
+        <Icon i={icon} size={16} />{text}
+      </button>
+    )
+  }
+  return (
+    <div ref={ref} className="entryMenu" role="menu" aria-label={name + '操作'}
+      onKeyDown={keys} onContextMenu={(e) => e.preventDefault()}>
+      {action(Plus, '新建' + name, create)}
+      {action(FolderPlus, '新建分组', () => folders.edit({ type: 'edit' }))}
+      <hr />
+      {action(Settings2, '管理' + name, manage)}
+    </div>
+  )
+}
+
 export function Navigation({
   data,
   page,
   id,
   browse,
   edit,
+  manage,
+  menuFor,
 }: {
+  manage: (kind: Section) => void
+  menuFor: EntryBindings
   data: Data
   page: Page
   id: number
   browse: (page: Page, id?: number) => void
   edit: (t: Target) => void
 }) {
+  const folders=useFolders()
+  const platformFolders=usePlatformFolders()
+  const [popup, show] = useState<SectionPopup | null>(null)
+  function sectionMenu(kind: Section) {
+    return {
+      'aria-keyshortcuts': 'Shift+F10',
+      onContextMenu(e: MouseEvent<HTMLElement>) {
+        e.preventDefault()
+        const anchor = e.currentTarget
+        const rect = anchor.getBoundingClientRect()
+        const pointer = e.clientX !== 0 || e.clientY !== 0
+        show({ kind, anchor, x: pointer ? e.clientX : rect.left + 16, y: pointer ? e.clientY : rect.bottom })
+      },
+      onKeyDown(e: KeyboardEvent<HTMLElement>) {
+        if (e.key !== 'ContextMenu' && !(e.shiftKey && e.key === 'F10')) return
+        e.preventDefault()
+        const anchor = e.target as HTMLElement
+        const rect = anchor.getBoundingClientRect()
+        show({ kind, anchor, x: rect.left + 16, y: rect.bottom })
+      },
+    }
+  }
+  const grouped=!!data.groups.length
   const [fold, toggle] = useState({ project: false, platform: false })
   const [allProjects, expandProjects] = useState(false)
   const urgent = data.projects
@@ -89,8 +159,9 @@ export function Navigation({
     count: number,
     pl?: Platform,
     color?: string,
-    expiresAt?: number | null,
+    project?: Project,
   ) {
+    const expiresAt = project?.expires_at
     const urgency =
       kind === 'projects' && urgent.length
         ? urgent.some((d) => getExpiryState(d)?.state === 'soon')
@@ -107,12 +178,20 @@ export function Navigation({
     return (
       <button
         key={kind + n}
+        data-project={project?.id}
+        data-platform={pl?.id}
+        {...(kind === 'projects' ? sectionMenu('project') :
+          kind === 'platforms' ? sectionMenu('platform') : menuFor(pl ?? project))}
         className={cn('navitem', active && 'selected')}
         aria-current={active ? 'page' : undefined}
         title={deadline ? name + ' · ' + deadline : name}
         onClick={() => browse(kind, n)}
       >
-        {pl ? <Brand p={pl} size={18} /> : <Icon i={I} style={{ color }} />}
+        {project ? <ProjectAvatar project={project} size={18} /> : pl ? (
+          <Brand p={pl} size={18} />
+        ) : (
+          <Icon i={I} style={{ color }} />
+        )}
         <span>{name}</span>
         {(urgency === 'soon' || urgency === 'expired') && (
           <span
@@ -135,36 +214,39 @@ export function Navigation({
   }
   function head(name: string, kind: 'project' | 'platform') {
     return (
-      <div className="between groupHead">
-        <button aria-expanded={!fold[kind]} onClick={() => toggle({ ...fold, [kind]: !fold[kind] })}>
+      <div className="between groupHead" {...sectionMenu(kind)}>
+        <button aria-keyshortcuts="Shift+F10" aria-expanded={!fold[kind]} onClick={() => toggle({ ...fold, [kind]: !fold[kind] })}>
           <h5>{name}</h5>
           <Icon i={fold[kind] ? ChevronRight : ChevronDown} size={13} />
         </button>
-        <Btn label={'新建' + name} i={Plus} size={16} onClick={() => edit({ kind })} />
+        <Btn label={'添加' + name + '或分组'} aria-haspopup="menu" i={Plus} size={16} onClick={e => (kind === 'project' ? folders : platformFolders).menu(e)}/>
       </div>
     )
   }
   return (
     <>
+      {popup && <SectionMenu popup={popup} close={() => show(null)}
+        create={() => edit({ kind: popup.kind })} manage={() => manage(popup.kind)} />}
       {groups.map(([name, I, color], i) =>
         item('group', i, name, I, data.accounts.filter((a) => matches(a, i)).length, undefined, color),
       )}
       {head('项目', 'project')}
       {item('projects', 0, '所有项目', Library, data.projects.length)}
-      {!fold.project &&
+      {!fold.project && grouped && <GroupTree actions={folders} side render={list=>list.map(p=>item('project',p.id,p.name,Folder,p.links.length,undefined,undefined,p))}/>}
+      {!fold.project && !grouped &&
         visible.map((p) =>
           item(
             'project',
             p.id,
             p.name,
-            page === 'project' && p.id === id ? FolderOpen : projectIcon(data.projects.indexOf(p)),
+            Folder,
             p.links.length,
             undefined,
             undefined,
-            p.expires_at,
+            p,
           ),
         )}
-      {!fold.project &&
+      {!fold.project && !grouped &&
         (visible.length < data.projects.length || (allProjects && data.projects.length > 6)) && (
           <button
             className="projectFold"
@@ -179,7 +261,11 @@ export function Navigation({
         )}
       {head('平台', 'platform')}
       {item('platforms', 0, '所有平台', Layers3, data.platforms.length)}
-      {!fold.platform &&
+      {!fold.platform && !!data.platformGroups.length && (
+        <GroupTree actions={platformFolders} side render={list =>
+          list.map(p => item('platform', p.id, p.name, Layers3, p.account_count, p))} />
+      )}
+      {!fold.platform && !data.platformGroups.length &&
         data.platforms.map((p) => item('platform', p.id, p.name, Layers3, p.account_count, p))}
     </>
   )
@@ -263,6 +349,7 @@ export function Filter({
           '显示方式',
           [
             ['platform', '按平台分组'],
+            ['manual', '手动排序（不分组）'],
             ['recent', '最近更新'],
             ['expiry', '到期日优先'],
             ['account', '账号名称'],

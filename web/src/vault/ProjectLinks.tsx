@@ -1,3 +1,4 @@
+import { ProjectAvatar } from './ProjectAvatar'
 import { useState } from 'react'
 import {
   ChevronDown,
@@ -94,14 +95,15 @@ function ProjectMenu({ projects, visit, edit, close }: AccessProps & { close: ()
                   title={'进入' + project.name}
                   onClick={() => visit(project.id)}
                 >
-                  <Icon i={Folder} size={16} />
+                  <ProjectAvatar project={project} size={16} />
                   <strong className="truncate">{project.name}</strong>
                   <small>{project.links.length} 个服务</small>
                   <Icon i={ChevronRight} size={15} />
                 </button>
                 <Btn
                   i={Pencil}
-                  label={'编辑' + project.name + '地址'}
+                  label={'编辑' + project.name}
+                  title="编辑"
                   size={15}
                   onClick={() => edit(project)}
                 />
@@ -201,7 +203,7 @@ export function ProjectAccess({ projects, visit, edit }: AccessProps) {
   return (
     <>
       <button className="accountProjects" onClick={() => setShow(true)} aria-haspopup="dialog">
-        <Icon i={Folder} size={16} />
+        {projects.length === 1 ? <ProjectAvatar project={projects[0]} size={16} /> : <Icon i={Folder} size={16} />}
         <strong className="truncate">{title}</strong>
         <span>{total} 个服务</span>
         <Icon i={ChevronRight} size={16} />

@@ -1,0 +1,78 @@
+.vault .projectLocation,
+.vault .pathInput {
+  min-width: 0;
+}
+.vault .projectNameLine,
+.vault .rootPathLine,
+.vault .rootPathLine .openRoot {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.vault .projectNameLine {
+  align-items: flex-end;
+}
+.vault .projectNameLine label,
+.vault .rootPathLine input {
+  flex: 1;
+}
+.vault .projectNameLine .pickRoot {
+  height: 39px;
+  font-size: 0.93em;
+  color: var(--link);
+  gap: 7px;
+}
+.vault .rootPathLine {
+  margin-top: 6px;
+  min-width: 0;
+  color: var(--muted);
+  font-size: 0.93em;
+}
+.vault .rootPathLine > svg,
+.vault .rootPathLine .openRoot svg {
+  color: var(--link);
+}
+.vault .rootPathLine label,
+.vault .rootPathLine b {
+  color: var(--ink);
+  white-space: nowrap;
+}
+.vault .rootPathLine input {
+  padding: 5px 6px;
+  background: transparent;
+  border-color: transparent;
+}
+.vault .rootPathLine input:hover,
+.vault .rootPathLine input:placeholder-shown {
+  border: var(--hair);
+}
+.vault .projectRoot {
+  margin-top: 10px;
+}
+.vault .rootPathLine .openRoot {
+  justify-content: flex-start;
+  min-width: 0;
+  padding: 5px 2px;
+}
+.vault .openRoot:hover {
+  color: var(--link);
+}
+.vault .pathInput {
+  position: relative;
+}
+.vault .pathInput:has(button) input {
+  padding-right: 36px;
+}
+.vault .pathInput .btn.icon {
+  position: absolute;
+  right: 3px;
+  top: 50%;
+  translate: 0 -50%;
+  color: var(--link);
+  width: 30px;
+  min-height: 28px;
+}
+@media(max-width: 480px) {
+  .vault .projectNameLine .pickRoot { padding: 0 9px; }
+  .vault .rootPathLine { gap: 5px; }
+}

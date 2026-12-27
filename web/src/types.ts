@@ -26,7 +26,16 @@ export type ServiceInput = Omit<Service, 'index' | 'has_password' | 'urls'> & {
   urls?: string[]
   password?: string
 }
+export type ProjectField = { name: string; type: 'text' | 'url' | 'secret'; value?: string; index?: number }
+
+export type ProjectGroup = { id: number; name: string; icon: string }
 export interface Project {
+  group_id: number | null
+  fields?: ProjectField[]
+  directory?: string | null
+  avatar?: string | null
+  icon_slot: number
+  description?: string | null
   id: number
   name: string
   revision: string
@@ -34,6 +43,8 @@ export interface Project {
   links: Service[]
 }
 export interface Platform {
+  group_id: number | null
+  description?: string | null
   avatar?: string | null
   url: string | null
   id: number

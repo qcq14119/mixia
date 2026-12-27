@@ -39,7 +39,7 @@ authRouter.post('/setup', (req, res) => {
 // 单用户实例使用统一退避，不信任代理转发的来源 IP。
 let failed = 0
 let retryAt = 0
-function authenticate(password: unknown, res: Response, changing = false) {
+export function authenticate(password: unknown, res: Response, changing = false) {
   if (typeof password !== 'string' || !password) {
     res.status(400).json({ error: '请输入主密码' })
     return
